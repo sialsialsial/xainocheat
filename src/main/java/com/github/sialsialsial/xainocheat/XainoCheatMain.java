@@ -2,7 +2,11 @@ package com.github.sialsialsial.xainocheat;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ResourceLocation;
 
 import net.minecraftforge.common.MinecraftForge;
@@ -13,19 +17,18 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.common.gameevent.InputEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.MouseEvent;
-
-import net.minecraft.client.renderer.GlStateManager;
-import net.minecraft.client.renderer.RenderGlobal;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
+
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 import javax.swing.*;
 import java.awt.*;
 
@@ -39,6 +42,18 @@ public class XainoCheatMain {
     public static boolean jumpHackEnabled = false;
     public static boolean legacyUIEnabled = false;
     public static boolean killAuraEnabled = false;
+
+    // License
+    public static boolean licenseAccepted = false;
+    private static final String LICENSE_VERSION = "1";
+
+    private static final String LICENSE_TEXT =
+        "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, " +
+        "INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE " +
+        "AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, " +
+        "DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, " +
+        "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\n" +
+        "By clicking \"Принять\", you acknowledge that you have read and agree to the following terms.";
 
     // Added: statics for modmenu`s icon
 
@@ -54,19 +69,119 @@ public class XainoCheatMain {
     private static long iconPressTime = 0;
     private static final int CLICK_DRAG_THRESHOLD = 5;   // пикселей — порог клик/драг
     private static final long CLICK_TIME_THRESHOLD = 300; // мс — макс. время клика
-    
+
     private static final int ICON_SIZE = 32;
-    private static int iconSpeedX = 1;
-    private static int iconSpeedY = 1;
 
     private static final Minecraft mc = Minecraft.getMinecraft();
     private static JFrame frame;
 
+    // License screen
+    public static class LicenseGui extends GuiScreen {
+        private final GuiScreen parentScreen;
+
+        public LicenseGui(GuiScreen parent) {
+            this.parentScreen = parent;
+        }
+
+        @Override
+        public void initGui() {
+            this.buttonList.clear();
+            int centerX = this.width / 2;
+            int centerY = this.height / 2;
+            this.buttonList.add(new GuiButton(0, centerX - 100, centerY + 50, 95, 20, "Принять"));
+            this.buttonList.add(new GuiButton(1, centerX + 5, centerY + 50, 95, 20, "Отклонить"));
+        }
+
+        @Override
+        public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+            this.drawDefaultBackground();
+            int textY = 20;
+            for (String line : this.fontRendererObj.listFormattedStringToWidth(LICENSE_TEXT, this.width - 40)) {
+                this.drawCenteredString(this.fontRendererObj, line, this.width / 2, textY, 0xFFFFFF);
+                textY += this.fontRendererObj.FONT_HEIGHT + 2;
+            }
+            super.drawScreen(mouseX, mouseY, partialTicks);
+        }
+
+        @Override
+        protected void actionPerformed(GuiButton button) throws IOException {
+            if (button.id == 0) {
+                licenseAccepted = true;
+                saveLicenseState(true);
+                this.mc.displayGuiScreen(this.parentScreen);
+            } else if (button.id == 1) {
+                licenseAccepted = false;
+                saveLicenseState(false);
+                this.mc.displayGuiScreen(null);
+            }
+        }
+
+        @Override
+        public boolean doesGuiPauseGame() {
+            return false;
+        }
+
+        @Override
+        protected void keyTyped(char typedChar, int keyCode) throws IOException {
+            if (keyCode == Keyboard.KEY_ESCAPE) return;
+            super.keyTyped(typedChar, keyCode);
+        }
+    }
+
+    private static File getDataFile() {
+        File configDir = Loader.instance().getConfigDir();
+        File gameDir = configDir.getParentFile();
+        File dir = new File(gameDir, "xainocheat");
+        if (!dir.exists()) dir.mkdirs();
+        return new File(dir, "data.txt");
+    }
+
+    private static boolean loadLicenseState() {
+        File file = getDataFile();
+        if (!file.exists()) return false;
+        try (BufferedReader r = new BufferedReader(
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+            String line;
+            boolean accepted = false;
+            boolean versionOk = false;
+            while ((line = r.readLine()) != null) {
+                line = line.trim();
+                if (line.startsWith("accepted=")) {
+                    accepted = Boolean.parseBoolean(line.substring("accepted=".length()).trim());
+                } else if (line.startsWith("version=")) {
+                    versionOk = line.substring("version=".length()).trim().equals(LICENSE_VERSION);
+                }
+            }
+            return accepted && versionOk;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    private static void saveLicenseState(boolean accepted) {
+        File file = getDataFile();
+        try (BufferedWriter w = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))) {
+            w.write("accepted=" + accepted);
+            w.newLine();
+            w.write("timestamp=" + System.currentTimeMillis());
+            w.newLine();
+            w.write("version=" + LICENSE_VERSION);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        licenseAccepted = loadLicenseState();
+
         MinecraftForge.EVENT_BUS.register(this);
         ClickGui.ModuleManager.init();
-        FMLCommonHandler.instance().bus().register(new ClickGui.TickHandler());
+        ClickGui.TickHandler tickHandler = new ClickGui.TickHandler();
+        FMLCommonHandler.instance().bus().register(tickHandler);
+        MinecraftForge.EVENT_BUS.register(tickHandler);
 
         // Swing GUI
         SwingUtilities.invokeLater(() -> {
@@ -76,7 +191,7 @@ public class XainoCheatMain {
             frame.setLayout(new FlowLayout());
 
             JLabel MovementLabel = new JLabel("Movement");
-            
+
             //Fly button
             JToggleButton flyBtn = new JToggleButton("Fly: OFF");
             flyBtn.addActionListener(e -> {
@@ -108,7 +223,7 @@ public class XainoCheatMain {
             });
 
             JLabel RenderLabel = new JLabel("Render");
-            
+
             //FullBright button
             JToggleButton fbBtn = new JToggleButton("Fullbright: OFF");
             fbBtn.setSelected(true);
@@ -124,15 +239,13 @@ public class XainoCheatMain {
                 espEnabled = espBtn.isSelected();
                 espBtn.setText("ESP: " + (espEnabled ? "ON" : "OFF"));
             });
+
             frame.add(MovementLabel);
-            
             frame.add(flyBtn);
             frame.add(creativeFlyBtn);
             frame.add(jumpHackBtn);
             frame.add(noFallBtn);
-            
             frame.add(RenderLabel);
-            
             frame.add(fbBtn);
             frame.add(espBtn);
             //frame.setVisible(true);
@@ -142,6 +255,7 @@ public class XainoCheatMain {
     // Added: The New ClickGui`s menu bind
     @SubscribeEvent
     public void onKey(InputEvent.KeyInputEvent event) {
+        if (!licenseAccepted) return;
         if (Minecraft.getMinecraft().thePlayer == null) return;
         if (!Keyboard.getEventKeyState()) return;
         int key = Keyboard.getEventKey();
@@ -149,10 +263,19 @@ public class XainoCheatMain {
             mc.displayGuiScreen(new ClickGui());
         }
     }
+
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        if (mc.thePlayer == null) return;
+
+        if (!licenseAccepted && mc.currentScreen == null) {
+            if (loadLicenseState()) {
+                licenseAccepted = true;
+            } else {
+                mc.displayGuiScreen(new LicenseGui(null));
+            }
+        }
+        if (!licenseAccepted || mc.thePlayer == null || mc.theWorld == null) return;
 
         // Fly & CreativeFly & JumpHack
         // Now swing click-gui are legacy
@@ -168,51 +291,22 @@ public class XainoCheatMain {
         } else if (jumpHackEnabled) {
             if (mc.gameSettings.keyBindJump.isKeyDown()) mc.thePlayer.motionY = 0.5;
             if (mc.gameSettings.keyBindSneak.isKeyDown()) mc.thePlayer.motionY = -0.5;
-        } if (legacyUIEnabled == false) {
-            frame.setVisible(false);
-        } else if (legacyUIEnabled) {
-            frame.setVisible(true);
         }
-        
+
+        if (frame != null) {
+            frame.setVisible(legacyUIEnabled);
+        }
+
         // Fullbright
         if (fullbrightEnabled) {
             mc.gameSettings.gammaSetting = 150.0F;
         }
-
-        // Added: KillAura
-        //if (killAuraEnabled) {
-        //EntityPlayer target = null;
-        //double closestDist = 4.0;
-
-        //for (EntityPlayer p : mc.theWorld.playerEntities) {
-            //if (p == mc.thePlayer || p.isDead || p.getHealth() <= 0) continue;
-        
-            //double dist = mc.thePlayer.getDistanceToEntity(p);
-            //if (dist < closestDist) {
-                //closestDist = dist;
-                //target = p;
-            //}
-        //}
-
-        //if (target != null) {
-            //double dx = target.posX - mc.thePlayer.posX;
-            //double dz = target.posZ - mc.thePlayer.posZ;
-            //double dy = (target.posY + target.getEyeHeight()) - (mc.thePlayer.posY + mc.thePlayer.getEyeHeight());
-            //double dist = MathHelper.sqrt_double(dx * dx + dz * dz);
-            
-            //float yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0F;
-            //float pitch = (float) (-(Math.atan2(dy, dist) * 180.0 / Math.PI));
-            
-            //mc.thePlayer.rotationYaw = yaw;
-            //mc.thePlayer.rotationPitch = pitch;
-            //mc.playerController.attackEntity(mc.thePlayer, target);
-            //mc.thePlayer.swingItem();
-        //}
     }
 
     // NoFall
     @SubscribeEvent
     public void onFall(LivingFallEvent event) {
+        if (!licenseAccepted) return;
         if (noFallEnabled && event.entity == mc.thePlayer) {
             event.setCanceled(true);
         }
@@ -221,6 +315,7 @@ public class XainoCheatMain {
     // ESP
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
+        if (!licenseAccepted) return;
         if (!espEnabled || mc.theWorld == null || mc.thePlayer == null) return;
 
         float partialTicks = event.partialTicks;
@@ -247,11 +342,9 @@ public class XainoCheatMain {
             double ty = target.lastTickPosY + (target.posY - target.lastTickPosY) * partialTicks;
             double tz = target.lastTickPosZ + (target.posZ - target.lastTickPosZ) * partialTicks;
 
-
-            AxisAlignedBB box = target.getEntityBoundingBox()
-            .offset(-px, -py, -pz)
-            .expand(0.1, 0.1, 0.1);
-
+            net.minecraft.util.AxisAlignedBB box = target.getEntityBoundingBox()
+                    .offset(tx - target.posX - px, ty - target.posY - py, tz - target.posZ - pz)
+                    .expand(0.1, 0.1, 0.1);
 
             GL11.glBegin(GL11.GL_LINES);
 
@@ -279,11 +372,11 @@ public class XainoCheatMain {
         GlStateManager.enableTexture2D();
         GlStateManager.popMatrix();
     }
-    
 
     // Added: drawing of modmenuicon, overlay
     @SubscribeEvent
     public void onRenderOverlay(RenderGameOverlayEvent.Post event) {
+        if (!licenseAccepted) return;
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
         if (mc.thePlayer == null) return;
 
@@ -291,16 +384,18 @@ public class XainoCheatMain {
         GlStateManager.enableBlend();
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         Gui.drawModalRectWithCustomSizedTexture(
-            iconX, iconY,
-            0, 0,
-            ICON_SIZE, ICON_SIZE,
-            ICON_SIZE, ICON_SIZE
+                iconX, iconY,
+                0, 0,
+                ICON_SIZE, ICON_SIZE,
+                ICON_SIZE, ICON_SIZE
         );
         GlStateManager.disableBlend();
     }
+
     // Added: обработка клика для modmenuicon, subscribe event, перетаск.
     @SubscribeEvent
     public void onGuiMouseInput(GuiScreenEvent.MouseInputEvent.Pre event) {
+        if (!licenseAccepted) return;
         if (mc.thePlayer == null) return;
         if (Mouse.getEventButton() != 0) return;
 
@@ -309,7 +404,7 @@ public class XainoCheatMain {
         int mouseY = sr.getScaledHeight() - Mouse.getEventY() * sr.getScaledHeight() / mc.displayHeight - 1;
 
         boolean overIcon = mouseX >= iconX && mouseX <= iconX + ICON_SIZE
-                    && mouseY >= iconY && mouseY <= iconY + ICON_SIZE;
+                && mouseY >= iconY && mouseY <= iconY + ICON_SIZE;
 
         if (Mouse.getEventButtonState() && overIcon) {
             iconDragging = true;
@@ -338,6 +433,7 @@ public class XainoCheatMain {
 
     @SubscribeEvent
     public void onMouseMove(MouseEvent event) {
+        if (!licenseAccepted) return;
         if (!iconDragging) return;
         if (mc.thePlayer == null) return;
 
