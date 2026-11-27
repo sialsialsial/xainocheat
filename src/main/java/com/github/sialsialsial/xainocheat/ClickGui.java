@@ -1,19 +1,24 @@
 package com.github.sialsialsial.xainocheat;
 
 import net.minecraft.block.Block;
-import net.minecraft.item.ItemBlock;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.BlockPos;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.Vec3;
-import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.projectile.EntityArrow;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
@@ -57,7 +62,7 @@ public class ClickGui extends GuiScreen {
 
     // ModuleManager
     public static class ModuleManager {
-        private static final List<Module> modules = new ArrayList<>();
+        private static final List<Module> modules = new ArrayList<Module>();
 
         public static void init() {
             if (!modules.isEmpty()) return;
@@ -71,13 +76,14 @@ public class ClickGui extends GuiScreen {
             add(new Module("FullBright", Category.RENDER));
 
             add(new Module("Scaffold", Category.WORLD));
+            add(new Module("FastUse", Category.WORLD)); // Added: FastUse
         }
 
         public static void add(Module m) { modules.add(m); }
         public static List<Module> getAll() { return modules; }
 
         public static List<Module> getByCategory(Category c) {
-            List<Module> r = new ArrayList<>();
+            List<Module> r = new ArrayList<Module>();
             for (Module m : modules) if (m.category == c) r.add(m);
             return r;
         }
@@ -103,7 +109,7 @@ public class ClickGui extends GuiScreen {
         }
     }
 
-    private final List<Panel> panels = new ArrayList<>();
+    private final List<Panel> panels = new ArrayList<Panel>();
 
     private static final int PANEL_WIDTH = 110;
     private static final int TITLE_HEIGHT = 16;
@@ -211,6 +217,7 @@ public class ClickGui extends GuiScreen {
         private float normalGamma = -1.0F;
         private long lastAttackTime = 0;
         private int lastSlot = -1; // Added for Scaffold
+
         public static void register() {
             MinecraftForge.EVENT_BUS.register(new TickHandler());
         }
@@ -236,12 +243,39 @@ public class ClickGui extends GuiScreen {
         public void onClientTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
             if (mc.thePlayer == null || mc.theWorld == null) return;
+            if (!XainoCheatMain.licenseAccepted) return;
 
             Module fullbright = ModuleManager.getByName("FullBright");
-            Module jumphack   = ModuleManager.getByName("JumpHack");
-            Module fly   = ModuleManager.getByName("Fly");
+            Module jumphack = ModuleManager.getByName("JumpHack");
+            Module fly = ModuleManager.getByName("Fly");
             Module killaura = ModuleManager.getByName("KillAura");
-            Module scaffold = ModuleManager.getByName("Scaffold"); // Added for Scaffold
+            Module scaffold = ModuleManager.getByName("Scaffold");
+            Module fastuse = ModuleManager.getByName("FastUse"); // Added for FastUse
+
+            // Added: FastUse
+            // FastUse
+            if (fastuse != null && fastuse.isEnabled() && mc.gameSettings.keyBindUseItem.isKeyDown()) {
+                Vec3 eyePos = mc.thePlayer.getPositionEyes(1.0F);
+                Vec3 lookVec = mc.thePlayer.getLook(1.0F);
+                Vec3 reachVec = eyePos.addVector(
+                        lookVec.xCoord * 5.0,
+                        lookVec.yCoord * 5.0,
+                        lookVec.zCoord * 5.0
+                );
+                MovingObjectPosition trace = mc.theWorld.rayTraceBlocks(
+                        eyePos, reachVec, false, false, true
+                );
+                if (trace != null && trace.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+                    mc.playerController.onPlayerRightClick(
+                            mc.thePlayer,
+                            mc.theWorld,
+                            mc.thePlayer.getHeldItem(),
+                            trace.getBlockPos(),
+                            trace.sideHit,
+                            trace.hitVec
+                    );
+                }
+            }
 
             // FullBright
             if (fullbright != null && fullbright.isEnabled()) {
@@ -253,11 +287,13 @@ public class ClickGui extends GuiScreen {
                 mc.gameSettings.gammaSetting = normalGamma;
                 normalGamma = -1.0F;
             }
+
             // JumpHack
             if (jumphack != null && jumphack.isEnabled()) {
                 if (mc.gameSettings.keyBindJump.isKeyDown())  mc.thePlayer.motionY = 0.5;
                 if (mc.gameSettings.keyBindSneak.isKeyDown()) mc.thePlayer.motionY = -0.5;
             }
+
             // Fly
             if (fly != null && fly.isEnabled()) {
                 float yaw = (float) Math.toRadians(mc.thePlayer.rotationYaw);
@@ -290,6 +326,7 @@ public class ClickGui extends GuiScreen {
                 mc.thePlayer.motionY = my;
                 mc.thePlayer.motionZ = mz;
             }
+
             // Added: KillAura
             if (killaura != null && killaura.isEnabled()) {
                 long now = System.currentTimeMillis();
@@ -325,46 +362,46 @@ public class ClickGui extends GuiScreen {
                 }
             }
 
-        // Added: Scaffold
-        if (scaffold != null && scaffold.isEnabled()) {
-            int bx = MathHelper.floor_double(mc.thePlayer.posX);
-            int by = MathHelper.floor_double(mc.thePlayer.posY) - 1;
-            int bz = MathHelper.floor_double(mc.thePlayer.posZ);
-            BlockPos below = new BlockPos(bx, by, bz);
+            // Added: Scaffold
+            if (scaffold != null && scaffold.isEnabled()) {
+                int bx = MathHelper.floor_double(mc.thePlayer.posX);
+                int by = MathHelper.floor_double(mc.thePlayer.posY) - 1;
+                int bz = MathHelper.floor_double(mc.thePlayer.posZ);
+                BlockPos below = new BlockPos(bx, by, bz);
 
-            if (mc.theWorld.isAirBlock(below) || mc.theWorld.getBlockState(below).getBlock().isReplaceable(mc.theWorld, below)) {
-                int blockSlot = findBlockSlot();
-                if (blockSlot != -1) {
-                    int prevSlot = mc.thePlayer.inventory.currentItem;
-                    float prevPitch = mc.thePlayer.rotationPitch;
+                if (mc.theWorld.isAirBlock(below) ||
+                        mc.theWorld.getBlockState(below).getBlock().isReplaceable(mc.theWorld, below)) {
+                    int blockSlot = findBlockSlot();
+                    if (blockSlot != -1) {
+                        int prevSlot = mc.thePlayer.inventory.currentItem;
+                        float prevPitch = mc.thePlayer.rotationPitch;
 
-                    if (blockSlot < 9) {
-                        mc.thePlayer.inventory.currentItem = blockSlot;
-                    } else {
-                        mc.playerController.windowClick(0, blockSlot, prevSlot, 2, mc.thePlayer);
+                        if (blockSlot < 9) {
+                            mc.thePlayer.inventory.currentItem = blockSlot;
+                        } else {
+                            mc.playerController.windowClick(0, blockSlot, prevSlot, 2, mc.thePlayer);
+                        }
+
+                        mc.thePlayer.rotationPitch = 90.0F;
+                        Vec3 hitVec = new Vec3(bx + 0.5, by + 1.0, bz + 0.5);
+                        mc.playerController.onPlayerRightClick(
+                                mc.thePlayer,
+                                mc.theWorld,
+                                mc.thePlayer.getHeldItem(),
+                                below,
+                                EnumFacing.UP,
+                                hitVec
+                        );
+
+                        if (blockSlot < 9) {
+                            mc.thePlayer.inventory.currentItem = prevSlot;
+                        } else {
+                            mc.playerController.windowClick(0, blockSlot, prevSlot, 2, mc.thePlayer);
+                        }
+                        mc.thePlayer.rotationPitch = prevPitch;
                     }
-
-                    mc.thePlayer.rotationPitch = 90.0F;
-                    Vec3 hitVec = new Vec3(bx + 0.5, by + 1.0, bz + 0.5);
-                    mc.playerController.onPlayerRightClick(
-                        mc.thePlayer,
-                        mc.theWorld,
-                        mc.thePlayer.getHeldItem(),
-                        below,
-                        EnumFacing.UP,
-                        hitVec
-                    );
-
-                    if (blockSlot < 9) {
-                        mc.thePlayer.inventory.currentItem = prevSlot;
-                    } else {
-                        mc.playerController.windowClick(0, blockSlot, prevSlot, 2, mc.thePlayer);
-                    }
-                    mc.thePlayer.rotationPitch = prevPitch;
                 }
             }
-        }
-
         } // конец onClientTick
 
         // ESP
@@ -372,7 +409,7 @@ public class ClickGui extends GuiScreen {
         public void onRenderWorldLast(RenderWorldLastEvent event) {
             Module esp = ModuleManager.getByName("ESP");
             if (esp == null || !esp.isEnabled()) return;
-            if (mc.thePlayer == null || mc.theWorld == null) return;
+            if (mc.thePlayer == null || mc.theWorld == null || !XainoCheatMain.licenseAccepted) return;
 
             float partialTicks = event.partialTicks;
             EntityPlayer player = mc.thePlayer;
@@ -389,39 +426,51 @@ public class ClickGui extends GuiScreen {
             GlStateManager.enableBlend();
             GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glLineWidth(2.0F);
-            GL11.glColor4f(1.0F, 0.0F, 0.0F, 1.0F);
 
             GL11.glPushMatrix();
             GL11.glTranslated(-px, -py, -pz);
 
-            for (EntityPlayer target : mc.theWorld.playerEntities) {
-                if (target == player) continue;
+            // Chests ESP (Shulker boxes do not exist in Minecraft 1.8.9)
+            GL11.glColor4f(0.6F, 0.0F, 1.0F, 1.0F);
+            for (TileEntity te : mc.theWorld.loadedTileEntityList) {
+                if (te instanceof TileEntityChest) {
+                    BlockPos pos = te.getPos();
+                    drawEspBox(new AxisAlignedBB(pos.getX(), pos.getY(), pos.getZ(),
+                            pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1));
+                }
+            }
 
-                double tx = target.lastTickPosX + (target.posX - target.lastTickPosX) * partialTicks;
-                double ty = target.lastTickPosY + (target.posY - target.lastTickPosY) * partialTicks;
-                double tz = target.lastTickPosZ + (target.posZ - target.lastTickPosZ) * partialTicks;
+            // Living entities ESP
+            GL11.glColor4f(1.0F, 0.0F, 0.0F, 1.0F);
+            for (Entity entity : mc.theWorld.loadedEntityList) {
+                if (entity instanceof EntityLivingBase && entity != player) {
+                    EntityLivingBase living = (EntityLivingBase) entity;
+                    if (living.isDead || living.getHealth() <= 0) continue;
 
-                AxisAlignedBB box = target.getEntityBoundingBox()
-                        .offset(tx - target.posX, ty - target.posY, tz - target.posZ)
-                        .expand(0.1, 0.1, 0.1);
+                    double ex = living.lastTickPosX + (living.posX - living.lastTickPosX) * partialTicks;
+                    double ey = living.lastTickPosY + (living.posY - living.lastTickPosY) * partialTicks;
+                    double ez = living.lastTickPosZ + (living.posZ - living.lastTickPosZ) * partialTicks;
 
-                GL11.glBegin(GL11.GL_LINES);
+                    AxisAlignedBB box = living.getEntityBoundingBox()
+                            .offset(ex - living.posX, ey - living.posY, ez - living.posZ)
+                            .expand(0.1, 0.1, 0.1);
+                    drawEspBox(box);
+                }
+            }
 
-                GL11.glVertex3d(box.minX, box.minY, box.minZ); GL11.glVertex3d(box.maxX, box.minY, box.minZ);
-                GL11.glVertex3d(box.maxX, box.minY, box.minZ); GL11.glVertex3d(box.maxX, box.minY, box.maxZ);
-                GL11.glVertex3d(box.maxX, box.minY, box.maxZ); GL11.glVertex3d(box.minX, box.minY, box.maxZ);
-                GL11.glVertex3d(box.minX, box.minY, box.maxZ); GL11.glVertex3d(box.minX, box.minY, box.minZ);
+            // Dropped items and arrows ESP
+            GL11.glColor4f(0.0F, 1.0F, 0.0F, 1.0F);
+            for (Entity entity : mc.theWorld.loadedEntityList) {
+                if (entity instanceof EntityItem || entity instanceof EntityArrow) {
+                    double ex = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partialTicks;
+                    double ey = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTicks;
+                    double ez = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTicks;
 
-                GL11.glVertex3d(box.minX, box.maxY, box.minZ); GL11.glVertex3d(box.maxX, box.maxY, box.minZ);
-                GL11.glVertex3d(box.maxX, box.maxY, box.minZ); GL11.glVertex3d(box.maxX, box.maxY, box.maxZ);
-                GL11.glVertex3d(box.maxX, box.maxY, box.maxZ); GL11.glVertex3d(box.minX, box.maxY, box.maxZ);
-                GL11.glVertex3d(box.minX, box.maxY, box.maxZ); GL11.glVertex3d(box.minX, box.maxY, box.minZ);
-
-                GL11.glVertex3d(box.minX, box.minY, box.minZ); GL11.glVertex3d(box.minX, box.maxY, box.minZ);
-                GL11.glVertex3d(box.maxX, box.minY, box.minZ); GL11.glVertex3d(box.maxX, box.maxY, box.minZ);
-                GL11.glVertex3d(box.maxX, box.minY, box.maxZ); GL11.glVertex3d(box.maxX, box.maxY, box.maxZ);
-                GL11.glVertex3d(box.minX, box.minY, box.maxZ); GL11.glVertex3d(box.minX, box.maxY, box.maxZ);
-                GL11.glEnd();
+                    AxisAlignedBB box = entity.getEntityBoundingBox()
+                            .offset(ex - entity.posX, ey - entity.posY, ez - entity.posZ)
+                            .expand(0.1, 0.1, 0.1);
+                    drawEspBox(box);
+                }
             }
 
             GL11.glPopMatrix();
@@ -434,11 +483,32 @@ public class ClickGui extends GuiScreen {
             GlStateManager.popMatrix();
         }
 
+        private void drawEspBox(AxisAlignedBB box) {
+            GL11.glBegin(GL11.GL_LINES);
+
+            GL11.glVertex3d(box.minX, box.minY, box.minZ); GL11.glVertex3d(box.maxX, box.minY, box.minZ);
+            GL11.glVertex3d(box.maxX, box.minY, box.minZ); GL11.glVertex3d(box.maxX, box.minY, box.maxZ);
+            GL11.glVertex3d(box.maxX, box.minY, box.maxZ); GL11.glVertex3d(box.minX, box.minY, box.maxZ);
+            GL11.glVertex3d(box.minX, box.minY, box.maxZ); GL11.glVertex3d(box.minX, box.minY, box.minZ);
+
+            GL11.glVertex3d(box.minX, box.maxY, box.minZ); GL11.glVertex3d(box.maxX, box.maxY, box.minZ);
+            GL11.glVertex3d(box.maxX, box.maxY, box.minZ); GL11.glVertex3d(box.maxX, box.maxY, box.maxZ);
+            GL11.glVertex3d(box.maxX, box.maxY, box.maxZ); GL11.glVertex3d(box.minX, box.maxY, box.maxZ);
+            GL11.glVertex3d(box.minX, box.maxY, box.maxZ); GL11.glVertex3d(box.minX, box.maxY, box.minZ);
+
+            GL11.glVertex3d(box.minX, box.minY, box.minZ); GL11.glVertex3d(box.minX, box.maxY, box.minZ);
+            GL11.glVertex3d(box.maxX, box.minY, box.minZ); GL11.glVertex3d(box.maxX, box.maxY, box.minZ);
+            GL11.glVertex3d(box.maxX, box.minY, box.maxZ); GL11.glVertex3d(box.maxX, box.maxY, box.maxZ);
+            GL11.glVertex3d(box.minX, box.minY, box.maxZ); GL11.glVertex3d(box.minX, box.maxY, box.maxZ);
+            GL11.glEnd();
+        }
+
         // NoFall
         @SubscribeEvent
         public void onFall(LivingFallEvent event) {
             Module nofall = ModuleManager.getByName("NoFall");
-            if (nofall != null && nofall.isEnabled()) {
+            if (nofall != null && nofall.isEnabled() &&
+                    event.entity == mc.thePlayer && XainoCheatMain.licenseAccepted) {
                 event.setCanceled(true);
             }
         }
