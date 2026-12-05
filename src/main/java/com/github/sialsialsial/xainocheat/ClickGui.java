@@ -14,6 +14,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.AxisAlignedBB;
@@ -733,6 +734,7 @@ public class ClickGui extends GuiScreen {
                 mc.thePlayer.motionZ = mz;
             }
 
+            // Added: slient
             // AimBow
             if (aimbow != null && aimbow.isEnabled()
                     && mc.thePlayer.getHeldItem() != null
@@ -838,11 +840,16 @@ public class ClickGui extends GuiScreen {
                     double dz = targetZ - startZ;
                     float yaw = (float) (Math.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
                     float pitch = (float) (-pitchRadians * 180.0D / Math.PI);
-                    mc.thePlayer.rotationYaw = yaw;
-                    mc.thePlayer.rotationPitch = pitch;
+
+                    mc.thePlayer.sendQueue.addToSendQueue(
+                            new C03PacketPlayer.C05PacketPlayerLook(
+                                    yaw, pitch, mc.thePlayer.onGround
+                            )
+                    );
                 }
             }
 
+            // Added: slient
             // KillAura
             if (killaura != null && killaura.isEnabled()) {
                 long now = System.currentTimeMillis();
@@ -894,8 +901,12 @@ public class ClickGui extends GuiScreen {
                         float yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0F;
                         float pitch = (float) (-(Math.atan2(dy, dist) * 180.0 / Math.PI));
 
-                        mc.thePlayer.rotationYaw = yaw;
-                        mc.thePlayer.rotationPitch = pitch;
+                        mc.thePlayer.sendQueue.addToSendQueue(
+                                new C03PacketPlayer.C05PacketPlayerLook(
+                                        yaw, pitch, mc.thePlayer.onGround
+                                )
+                        );
+
                         mc.playerController.attackEntity(mc.thePlayer, target);
                         mc.thePlayer.swingItem();
 
@@ -944,8 +955,6 @@ public class ClickGui extends GuiScreen {
                     }
                 }
             }
-
-            // Удален (убран) AutoTotem, потому что его нету на этой версии :)
         }
 
         // ESP
