@@ -948,22 +948,6 @@ public class ClickGui extends GuiScreen {
             // Удален (убран) AutoTotem, потому что его нету на этой версии :)
         }
 
-        private int findTotemSlot() {
-            for (int i = 9; i < 36; i++) {
-                ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
-                if (stack != null && stack.getItem() == net.minecraft.init.Items.field_151122_aG) {
-                    return i;
-                }
-            }
-            for (int i = 0; i < 9; i++) {
-                ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
-                if (stack != null && stack.getItem() == net.minecraft.init.Items.field_151122_aG) {
-                    return i + 36;
-                }
-            }
-            return -1;
-        }
-
         // ESP
         @SubscribeEvent
         public void onRenderWorldLast(RenderWorldLastEvent event) {
