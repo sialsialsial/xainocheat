@@ -157,7 +157,6 @@ public class ClickGui extends GuiScreen {
             aimbow.settings.add(new BooleanSetting("Monsters", true));
             aimbow.settings.add(new BooleanSetting("ArmorStands", false));
             add(aimbow);
-            add(new Module("AutoTotem", Category.COMBAT));
 
             Module fly = new Module("Fly", Category.MOVEMENT);
             fly.settings.add(new TextSetting("Speed"));
@@ -652,7 +651,6 @@ public class ClickGui extends GuiScreen {
             Module fly = ModuleManager.getByName("Fly");
             Module killaura = ModuleManager.getByName("KillAura");
             Module scaffold = ModuleManager.getByName("Scaffold");
-            Module autototem = ModuleManager.getByName("AutoTotem");
             Module fastuse = ModuleManager.getByName("FastUse");
             Module aimbow = ModuleManager.getByName("AimBow"); // Added for AimBow
 
@@ -947,32 +945,7 @@ public class ClickGui extends GuiScreen {
                 }
             }
 
-            // AutoTotem
-            if (autototem != null && autototem.isEnabled()) {
-                if (mc.thePlayer.openContainer == mc.thePlayer.inventoryContainer) {
-                    ItemStack offhand = mc.thePlayer.getHeldItemOffhand();
-                    ItemStack cursor = mc.thePlayer.inventory.getItemStack();
-                    if (cursor != null && cursor.getItem() == net.minecraft.init.Items.field_151122_aG) {
-                        mc.playerController.windowClick(0, 45, 0, 0, mc.thePlayer);
-                        mc.playerController.updateController();
-                        return;
-                    }
-
-                    if (offhand == null || offhand.getItem() != net.minecraft.init.Items.field_151122_aG) {
-                        if (cursor == null) {
-                            int totemSlot = findTotemSlot();
-                            if (totemSlot != -1) {
-                                mc.playerController.windowClick(0, totemSlot, 0, 0, mc.thePlayer);
-                                mc.playerController.windowClick(0, 45, 0, 0, mc.thePlayer);
-                                if (mc.thePlayer.inventory.getItemStack() != null) {
-                                    mc.playerController.windowClick(0, totemSlot, 0, 0, mc.thePlayer);
-                                }
-                                mc.playerController.updateController();
-                            }
-                        }
-                    }
-                }
-            }
+            // Удален (убран) AutoTotem, потому что его нету на этой версии :)
         }
 
         private int findTotemSlot() {
