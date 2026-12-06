@@ -223,7 +223,6 @@ public class ClickGui extends GuiScreen {
             add(jumphack);
             add(new Module("NoFall", Category.MOVEMENT));
 
-            // Added: settings for ESP (забыли добавить когда портировали с 1.12.2 на 1.8.9)
             Module esp = new Module("ESP", Category.RENDER);
             esp.settings.add(new BooleanSetting("Players", true));
             esp.settings.add(new BooleanSetting("Animals", true));
@@ -503,7 +502,6 @@ public class ClickGui extends GuiScreen {
                 sp.x + 4, sp.y + 3, 0xFFFFFFFF);
 
         int cy = sp.y + 16;
-
         for (Setting s : sp.module.settings) {
             if (s instanceof TextSetting) {
                 fontRendererObj.drawString(s.name, sp.x + 4, cy + 2, 0xFFCCCCCC);
@@ -518,11 +516,9 @@ public class ClickGui extends GuiScreen {
                 SliderSetting slider = (SliderSetting) s;
                 fontRendererObj.drawString(s.name, sp.x + 4, cy, 0xFFCCCCCC);
                 drawRect(sp.x + 4, cy + 10, sp.x + SETTINGS_WIDTH - 4, cy + 16, 0xFF333333);
-
                 double ratio = (slider.value - slider.min) / (slider.max - slider.min);
                 int fillWidth = (int) ((SETTINGS_WIDTH - 8) * ratio);
                 drawRect(sp.x + 4, cy + 10, sp.x + 4 + fillWidth, cy + 16, 0xFF2ECC71);
-
                 fontRendererObj.drawString(String.format("%.2f", slider.value),
                         sp.x + 4, cy + 17, 0xFFFFFFFF);
                 cy += s.getHeight();
@@ -632,9 +628,7 @@ public class ClickGui extends GuiScreen {
                     cy += s.getHeight();
                 } else if (s instanceof ButtonSetting) {
                     if (isHovered(mouseX, mouseY, sp.x + 4, cy + 1, SETTINGS_WIDTH - 8, 14)) {
-                        if (mouseButton == 0) {
-                            ((ButtonSetting) s).action.run();
-                        }
+                        if (mouseButton == 0) ((ButtonSetting) s).action.run();
                         return;
                     }
                     cy += s.getHeight();
@@ -1026,7 +1020,7 @@ public class ClickGui extends GuiScreen {
                 mc.thePlayer.motionZ = mz;
             }
 
-            // Added: slient
+            // Added: silent
             // AimBow
             if (aimbow != null && aimbow.isEnabled()
                     && mc.thePlayer.getHeldItem() != null
@@ -1186,7 +1180,7 @@ public class ClickGui extends GuiScreen {
                 }
             }
 
-            // Added: slient
+            // Added: silent
             // KillAura
             if (killaura != null && killaura.isEnabled()) {
                 long now = System.currentTimeMillis();
