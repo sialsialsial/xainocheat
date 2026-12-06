@@ -22,6 +22,8 @@ import net.minecraft.util.BlockPos;
 import net.minecraft.util.ChatAllowedCharacters;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovementInput;
+import net.minecraft.util.MovementInputFromOptions;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
@@ -47,7 +49,9 @@ public class ClickGui extends GuiScreen {
     // Settings for modules
     public static abstract class Setting {
         public final String name;
-        public Setting(String name) { this.name = name; }
+        public Setting(String name) {
+            this.name = name;
+        }
         public abstract int getHeight();
     }
 
@@ -61,7 +65,10 @@ public class ClickGui extends GuiScreen {
             this.min = min;
             this.max = max;
         }
-        @Override public int getHeight() { return 24; }
+        @Override
+        public int getHeight() {
+            return 24;
+        }
     }
 
     public static class TextFieldSetting extends Setting {
@@ -71,12 +78,20 @@ public class ClickGui extends GuiScreen {
             super(name);
             this.text = text;
         }
-        @Override public int getHeight() { return 22; }
+        @Override
+        public int getHeight() {
+            return 22;
+        }
     }
 
     public static class TextSetting extends Setting {
-        public TextSetting(String name) { super(name); }
-        @Override public int getHeight() { return 12; }
+        public TextSetting(String name) {
+            super(name);
+        }
+        @Override
+        public int getHeight() {
+            return 12;
+        }
     }
 
     public static class BooleanSetting extends Setting {
@@ -85,7 +100,10 @@ public class ClickGui extends GuiScreen {
             super(name);
             this.value = value;
         }
-        @Override public int getHeight() { return 14; }
+        @Override
+        public int getHeight() {
+            return 14;
+        }
     }
 
     public static class ButtonSetting extends Setting {
@@ -94,7 +112,10 @@ public class ClickGui extends GuiScreen {
             super(name);
             this.action = action;
         }
-        @Override public int getHeight() { return 18; }
+        @Override
+        public int getHeight() {
+            return 18;
+        }
     }
 
     // Module
@@ -111,11 +132,15 @@ public class ClickGui extends GuiScreen {
             this.enabled = false;
         }
 
-        public boolean isEnabled() { return enabled; }
+        public boolean isEnabled() {
+            return enabled;
+        }
+
         public void setEnabled(boolean e) {
             this.enabled = e;
             ModuleManager.saveConfig();
         }
+
         public void toggle() {
             this.enabled = !this.enabled;
             ModuleManager.saveConfig();
@@ -131,7 +156,9 @@ public class ClickGui extends GuiScreen {
         NETWORK("Network"); // Added new category, specialy for Blink
 
         public final String title;
-        Category(String title) { this.title = title; }
+        Category(String title) {
+            this.title = title;
+        }
     }
 
     // ModuleManager
@@ -141,7 +168,9 @@ public class ClickGui extends GuiScreen {
         private static final Map<Category, int[]> panelPositions = new EnumMap<Category, int[]>(Category.class);
 
         public static void init() {
-            if (!modules.isEmpty()) return;
+            if (!modules.isEmpty()) {
+                return;
+            }
 
             Module killaura = new Module("KillAura", Category.COMBAT);
             killaura.settings.add(new SliderSetting("Range", 4.0, 1.0, 6.0));
@@ -164,9 +193,13 @@ public class ClickGui extends GuiScreen {
             fly.settings.add(new SliderSetting("Speed", 0.8, 0.1, 3.0));
             fly.settings.add(new TextFieldSetting("Mode", "Vanilla"));
             fly.settings.add(new ButtonSetting("Reset Speed", new Runnable() {
-                @Override public void run() {
-                    for (Setting setting : fly.settings)
-                        if (setting instanceof SliderSetting) ((SliderSetting) setting).value = 0.8;
+                @Override
+                public void run() {
+                    for (Setting setting : fly.settings) {
+                        if (setting instanceof SliderSetting) {
+                            ((SliderSetting) setting).value = 0.8;
+                        }
+                    }
                     saveConfig();
                 }
             }));
@@ -190,7 +223,9 @@ public class ClickGui extends GuiScreen {
         }
 
         public static void saveConfig() {
-            if (!configLoaded) return;
+            if (!configLoaded) {
+                return;
+            }
             Properties properties = new Properties();
             for (Map.Entry<Category, int[]> entry : panelPositions.entrySet()) {
                 properties.setProperty("panel." + entry.getKey().name() + ".x",
@@ -203,12 +238,13 @@ public class ClickGui extends GuiScreen {
                         Boolean.toString(module.isEnabled()));
                 for (Setting setting : module.settings) {
                     String key = "setting." + module.name + "." + setting.name;
-                    if (setting instanceof SliderSetting)
+                    if (setting instanceof SliderSetting) {
                         properties.setProperty(key, Double.toString(((SliderSetting) setting).value));
-                    else if (setting instanceof BooleanSetting)
+                    } else if (setting instanceof BooleanSetting) {
                         properties.setProperty(key, Boolean.toString(((BooleanSetting) setting).value));
-                    else if (setting instanceof TextFieldSetting)
+                    } else if (setting instanceof TextFieldSetting) {
                         properties.setProperty(key, ((TextFieldSetting) setting).text);
+                    }
                 }
             }
 
@@ -252,7 +288,9 @@ public class ClickGui extends GuiScreen {
                 for (Setting setting : module.settings) {
                     String key = "setting." + module.name + "." + setting.name;
                     String value = properties.getProperty(key);
-                    if (value == null) continue;
+                    if (value == null) {
+                        continue;
+                    }
                     try {
                         if (setting instanceof SliderSetting) {
                             SliderSetting slider = (SliderSetting) setting;
@@ -272,24 +310,40 @@ public class ClickGui extends GuiScreen {
 
         public static int[] getPanelPosition(Category category, int defaultX, int defaultY) {
             int[] position = panelPositions.get(category);
-            return position == null ? new int[] { defaultX, defaultY } : position;
+            if (position == null) {
+                return new int[] { defaultX, defaultY };
+            }
+            return position;
         }
 
         public static void setPanelPosition(Category category, int x, int y) {
             panelPositions.put(category, new int[] { x, y });
         }
 
-        public static void add(Module m) { modules.add(m); }
-        public static List<Module> getAll() { return modules; }
+        public static void add(Module m) {
+            modules.add(m);
+        }
+
+        public static List<Module> getAll() {
+            return modules;
+        }
 
         public static List<Module> getByCategory(Category c) {
             List<Module> r = new ArrayList<Module>();
-            for (Module m : modules) if (m.category == c) r.add(m);
+            for (Module m : modules) {
+                if (m.category == c) {
+                    r.add(m);
+                }
+            }
             return r;
         }
 
         public static Module getByName(String name) {
-            for (Module m : modules) if (m.name.equals(name)) return m;
+            for (Module m : modules) {
+                if (m.name.equals(name)) {
+                    return m;
+                }
+            }
             return null;
         }
     }
@@ -323,7 +377,9 @@ public class ClickGui extends GuiScreen {
 
         int getTotalHeight() {
             int h = 16;
-            for (Setting s : module.settings) h += s.getHeight();
+            for (Setting s : module.settings) {
+                h += s.getHeight();
+            }
             return h;
         }
     }
@@ -354,8 +410,12 @@ public class ClickGui extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawRect(0, 0, width, height, 0x66000000);
-        for (Panel p : panels) drawPanel(p, mouseX, mouseY);
-        for (SettingsPanel sp : settingsPanels) drawSettingsPanel(sp, mouseX, mouseY);
+        for (Panel p : panels) {
+            drawPanel(p, mouseX, mouseY);
+        }
+        for (SettingsPanel sp : settingsPanels) {
+            drawSettingsPanel(sp, mouseX, mouseY);
+        }
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
@@ -433,10 +493,16 @@ public class ClickGui extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
-        if (mouseButton != 0 && mouseButton != 1) return;
-        for (Module m : ModuleManager.getAll())
-            for (Setting s : m.settings)
-                if (s instanceof TextFieldSetting) ((TextFieldSetting) s).focused = false;
+        if (mouseButton != 0 && mouseButton != 1) {
+            return;
+        }
+        for (Module m : ModuleManager.getAll()) {
+            for (Setting s : m.settings) {
+                if (s instanceof TextFieldSetting) {
+                    ((TextFieldSetting) s).focused = false;
+                }
+            }
+        }
         for (Panel p : panels) {
             if (isHovered(mouseX, mouseY, p.x, p.y, PANEL_WIDTH, TITLE_HEIGHT)) {
                 if (mouseButton == 0) {
@@ -451,13 +517,16 @@ public class ClickGui extends GuiScreen {
                 return;
             }
 
-            if (!p.expanded) continue;
+            if (!p.expanded) {
+                continue;
+            }
 
             int y = p.y + TITLE_HEIGHT;
             for (Module m : ModuleManager.getByCategory(p.category)) {
                 if (isHovered(mouseX, mouseY, p.x, y, PANEL_WIDTH, ROW_HEIGHT)) {
-                    if (mouseButton == 0) m.toggle();
-                    else if (mouseButton == 1) {
+                    if (mouseButton == 0) {
+                        m.toggle();
+                    } else if (mouseButton == 1) {
                         if (!m.expanded) {
                             m.expanded = true;
                             settingsPanels.add(new SettingsPanel(m,
@@ -508,7 +577,9 @@ public class ClickGui extends GuiScreen {
                     cy += s.getHeight();
                 } else if (s instanceof ButtonSetting) {
                     if (isHovered(mouseX, mouseY, sp.x + 4, cy + 1, SETTINGS_WIDTH - 8, 14)) {
-                        if (mouseButton == 0) ((ButtonSetting) s).action.run();
+                        if (mouseButton == 0) {
+                            ((ButtonSetting) s).action.run();
+                        }
                         return;
                     }
                     cy += s.getHeight();
@@ -525,10 +596,16 @@ public class ClickGui extends GuiScreen {
             p.dragging = false;
             ModuleManager.setPanelPosition(p.category, p.x, p.y);
         }
-        for (SettingsPanel sp : settingsPanels) sp.dragging = false;
-        for (Module m : ModuleManager.getAll())
-            for (Setting s : m.settings)
-                if (s instanceof SliderSetting) ((SliderSetting) s).dragging = false;
+        for (SettingsPanel sp : settingsPanels) {
+            sp.dragging = false;
+        }
+        for (Module m : ModuleManager.getAll()) {
+            for (Setting s : m.settings) {
+                if (s instanceof SliderSetting) {
+                    ((SliderSetting) s).dragging = false;
+                }
+            }
+        }
         ModuleManager.saveConfig();
         super.mouseReleased(mouseX, mouseY, state);
     }
@@ -545,7 +622,9 @@ public class ClickGui extends GuiScreen {
                         if (sp.module == m && m.expanded) {
                             int y = p.y + TITLE_HEIGHT;
                             for (Module mm : ModuleManager.getByCategory(p.category)) {
-                                if (mm == m) break;
+                                if (mm == m) {
+                                    break;
+                                }
                                 y += ROW_HEIGHT;
                             }
                             sp.x = p.x + PANEL_WIDTH + 4;
@@ -584,7 +663,9 @@ public class ClickGui extends GuiScreen {
                 if (s instanceof TextFieldSetting && ((TextFieldSetting) s).focused) {
                     TextFieldSetting tf = (TextFieldSetting) s;
                     if (keyCode == Keyboard.KEY_BACK) {
-                        if (tf.text.length() > 0) tf.text = tf.text.substring(0, tf.text.length() - 1);
+                        if (tf.text.length() > 0) {
+                            tf.text = tf.text.substring(0, tf.text.length() - 1);
+                        }
                     } else if (keyCode == Keyboard.KEY_RETURN) {
                         tf.focused = false;
                     } else if (ChatAllowedCharacters.isAllowedCharacter(typedChar)) {
@@ -607,6 +688,100 @@ public class ClickGui extends GuiScreen {
         return false;
     }
 
+    // Silent Rotation
+    public static class RotationSmoother {
+        public static float serverYaw = 0f;
+        public static float serverPitch = 0f;
+        public static float turnSpeed = 40f;
+        public static boolean active = false;
+
+        public static void update(Minecraft mc) {
+            if (mc.thePlayer == null) {
+                return;
+            }
+            if (!active) {
+                serverYaw = mc.thePlayer.rotationYaw;
+                serverPitch = mc.thePlayer.rotationPitch;
+            }
+            active = false;
+        }
+
+        public static void setTargetRotation(float targetYaw, float targetPitch, Minecraft mc) {
+            if (mc.thePlayer == null) {
+                return;
+            }
+            active = true;
+
+            float deltaYaw = MathHelper.wrapAngleTo180_float(targetYaw - serverYaw);
+            float deltaPitch = MathHelper.wrapAngleTo180_float(targetPitch - serverPitch);
+
+            float stepYaw = MathHelper.clamp_float(deltaYaw, -turnSpeed, turnSpeed);
+            float stepPitch = MathHelper.clamp_float(deltaPitch, -turnSpeed, turnSpeed);
+
+            serverYaw = MathHelper.wrapAngleTo180_float(serverYaw + stepYaw);
+            serverPitch = MathHelper.clamp_float(serverPitch + stepPitch, -90f, 90f);
+
+            float sensitivity = mc.gameSettings.mouseSensitivity;
+            float f = sensitivity * 0.6f + 0.2f;
+            float gcd = f * f * f * 8.0f * 0.15f;
+            if (gcd < 0.0001f) {
+                gcd = 0.0001f;
+            }
+
+            serverYaw = Math.round(serverYaw / gcd) * gcd;
+            serverPitch = Math.round(serverPitch / gcd) * gcd;
+
+            mc.thePlayer.sendQueue.addToSendQueue(
+                new C03PacketPlayer.C05PacketPlayerLook(
+                    serverYaw, serverPitch, mc.thePlayer.onGround
+                )
+            );
+        }
+    }
+
+    // Silent Movement
+    public static class SilentMovementInput extends MovementInputFromOptions {
+        private float serverYaw = 0f;
+        private boolean active = false;
+
+        public SilentMovementInput() {
+            super(Minecraft.getMinecraft().gameSettings);
+        }
+
+        public void setServerYaw(float yaw) {
+            this.serverYaw = yaw;
+            this.active = true;
+        }
+
+        public void reset() {
+            this.active = false;
+        }
+
+        @Override
+        public void updatePlayerMoveState() {
+            super.updatePlayerMoveState();
+
+            if (!active) {
+                return;
+            }
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc.thePlayer == null) {
+                return;
+            }
+
+            float deltaYaw = mc.thePlayer.rotationYaw - serverYaw;
+            double radians = Math.toRadians(deltaYaw);
+            float cos = (float) Math.cos(radians);
+            float sin = (float) Math.sin(radians);
+
+            float newForward = this.moveForward * cos - this.moveStrafe * sin;
+            float newStrafe = this.moveForward * sin + this.moveStrafe * cos;
+
+            this.moveForward = Math.round(newForward);
+            this.moveStrafe = Math.round(newStrafe);
+        }
+    }
+
     public static class TickHandler {
 
         private final Minecraft mc = Minecraft.getMinecraft();
@@ -614,9 +789,20 @@ public class ClickGui extends GuiScreen {
         private long lastAttackTime = 0;
         private long lastConfigSave = 0;
         private int lastSlot = -1;
+        private SilentMovementInput silentInput;
 
         public static void register() {
             MinecraftForge.EVENT_BUS.register(new TickHandler());
+        }
+
+        private void ensureSilentInput() {
+            if (mc.thePlayer == null) {
+                return;
+            }
+            if (!(mc.thePlayer.movementInput instanceof SilentMovementInput)) {
+                silentInput = new SilentMovementInput();
+                mc.thePlayer.movementInput = silentInput;
+            }
         }
 
         private int findBlockSlot() {
@@ -637,10 +823,19 @@ public class ClickGui extends GuiScreen {
 
         @SubscribeEvent
         public void onClientTick(TickEvent.ClientTickEvent event) {
-            if (event.phase != TickEvent.Phase.END) return;
+            if (event.phase != TickEvent.Phase.END) {
+                return;
+            }
             ModuleManager.init();
-            if (mc.thePlayer == null || mc.theWorld == null) return;
-            if (!XainoCheatMain.licenseAccepted) return;
+            if (mc.thePlayer == null || mc.theWorld == null) {
+                return;
+            }
+            if (!XainoCheatMain.licenseAccepted) {
+                return;
+            }
+
+            ensureSilentInput();
+            RotationSmoother.update(mc);
 
             if (System.currentTimeMillis() - lastConfigSave >= 1000L) {
                 ModuleManager.saveConfig();
@@ -653,7 +848,7 @@ public class ClickGui extends GuiScreen {
             Module killaura = ModuleManager.getByName("KillAura");
             Module scaffold = ModuleManager.getByName("Scaffold");
             Module fastuse = ModuleManager.getByName("FastUse");
-            Module aimbow = ModuleManager.getByName("AimBow"); // Added for AimBow
+            Module aimbow = ModuleManager.getByName("AimBow");
 
             // FastUse
             if (fastuse != null && fastuse.isEnabled()) {
@@ -693,23 +888,35 @@ public class ClickGui extends GuiScreen {
             // JumpHack
             if (jumphack != null && jumphack.isEnabled()) {
                 double verticalSpeed = 0.5;
-                for (Setting setting : jumphack.settings)
-                    if (setting instanceof SliderSetting && setting.name.equals("Vertical Speed"))
+                for (Setting setting : jumphack.settings) {
+                    if (setting instanceof SliderSetting && setting.name.equals("Vertical Speed")) {
                         verticalSpeed = ((SliderSetting) setting).value;
-                if (mc.gameSettings.keyBindJump.isKeyDown())  mc.thePlayer.motionY = verticalSpeed;
-                if (mc.gameSettings.keyBindSneak.isKeyDown()) mc.thePlayer.motionY = -verticalSpeed;
+                    }
+                }
+                if (mc.gameSettings.keyBindJump.isKeyDown()) {
+                    mc.thePlayer.motionY = verticalSpeed;
+                }
+                if (mc.gameSettings.keyBindSneak.isKeyDown()) {
+                    mc.thePlayer.motionY = -verticalSpeed;
+                }
             }
             // Fly
             if (fly != null && fly.isEnabled()) {
                 float yaw = (float) Math.toRadians(mc.thePlayer.rotationYaw);
                 double speed = 0.8;
-                for (Setting s : fly.settings)
-                    if (s instanceof SliderSetting && s.name.equals("Speed"))
+                for (Setting s : fly.settings) {
+                    if (s instanceof SliderSetting && s.name.equals("Speed")) {
                         speed = ((SliderSetting) s).value;
+                    }
+                }
                 double mx = 0.0, mz = 0.0, my = 0.0;
 
-                if (mc.gameSettings.keyBindJump.isKeyDown())  my =  0.5;
-                if (mc.gameSettings.keyBindSneak.isKeyDown()) my = -0.5;
+                if (mc.gameSettings.keyBindJump.isKeyDown()) {
+                    my = 0.5;
+                }
+                if (mc.gameSettings.keyBindSneak.isKeyDown()) {
+                    my = -0.5;
+                }
 
                 if (mc.gameSettings.keyBindForward.isKeyDown()) {
                     mx -= Math.sin(yaw) * speed;
@@ -734,24 +941,30 @@ public class ClickGui extends GuiScreen {
                 mc.thePlayer.motionZ = mz;
             }
 
-            // Added: slient
+            // Added: slient and smooth
             // AimBow
             if (aimbow != null && aimbow.isEnabled()
                     && mc.thePlayer.getHeldItem() != null
                     && mc.thePlayer.getHeldItem().getItem() == net.minecraft.init.Items.bow) {
                 EntityLivingBase target = null;
                 double range = 16.0D;
-                for (Setting s : aimbow.settings)
-                    if (s instanceof SliderSetting && s.name.equals("Range"))
+                for (Setting s : aimbow.settings) {
+                    if (s instanceof SliderSetting && s.name.equals("Range")) {
                         range = ((SliderSetting) s).value;
+                    }
+                }
                 double bestDistance = range * range;
                 Vec3 eyePos = mc.thePlayer.getPositionEyes(1.0F);
 
                 for (Entity entity : mc.theWorld.loadedEntityList) {
-                    if (!(entity instanceof EntityLivingBase)) continue;
+                    if (!(entity instanceof EntityLivingBase)) {
+                        continue;
+                    }
 
                     EntityLivingBase living = (EntityLivingBase) entity;
-                    if (living == mc.thePlayer || living.isDead || living.getHealth() <= 0.0F) continue;
+                    if (living == mc.thePlayer || living.isDead || living.getHealth() <= 0.0F) {
+                        continue;
+                    }
 
                     boolean targetPlayers = true;
                     boolean targetAnimals = true;
@@ -760,21 +973,38 @@ public class ClickGui extends GuiScreen {
                     for (Setting setting : aimbow.settings) {
                         if (setting instanceof BooleanSetting) {
                             BooleanSetting option = (BooleanSetting) setting;
-                            if (option.name.equals("Players")) targetPlayers = option.value;
-                            else if (option.name.equals("Animals")) targetAnimals = option.value;
-                            else if (option.name.equals("Monsters")) targetMonsters = option.value;
-                            else if (option.name.equals("ArmorStands")) targetArmorStands = option.value;
+                            if (option.name.equals("Players")) {
+                                targetPlayers = option.value;
+                            } else if (option.name.equals("Animals")) {
+                                targetAnimals = option.value;
+                            } else if (option.name.equals("Monsters")) {
+                                targetMonsters = option.value;
+                            } else if (option.name.equals("ArmorStands")) {
+                                targetArmorStands = option.value;
+                            }
                         }
                     }
-                    if (living instanceof EntityArmorStand && !targetArmorStands) continue;
-                    if (living instanceof EntityPlayer && !targetPlayers) continue;
-                    if (living instanceof EntityAnimal && !targetAnimals) continue;
-                    if (living instanceof IMob && !targetMonsters) continue;
+                    if (living instanceof EntityArmorStand && !targetArmorStands) {
+                        continue;
+                    }
+                    if (living instanceof EntityPlayer && !targetPlayers) {
+                        continue;
+                    }
+                    if (living instanceof EntityAnimal && !targetAnimals) {
+                        continue;
+                    }
+                    if (living instanceof IMob && !targetMonsters) {
+                        continue;
+                    }
                     if (!(living instanceof EntityPlayer || living instanceof EntityAnimal
-                            || living instanceof IMob || living instanceof EntityArmorStand)) continue;
+                            || living instanceof IMob || living instanceof EntityArmorStand)) {
+                        continue;
+                    }
 
                     double distance = mc.thePlayer.getDistanceSqToEntity(living);
-                    if (distance >= bestDistance) continue;
+                    if (distance >= bestDistance) {
+                        continue;
+                    }
 
                     Vec3 targetPos = new Vec3(
                             living.posX,
@@ -785,7 +1015,9 @@ public class ClickGui extends GuiScreen {
                             eyePos, targetPos, false, true, false
                     );
                     if (blockTrace != null
-                            && blockTrace.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) continue;
+                            && blockTrace.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+                        continue;
+                    }
 
                     bestDistance = distance;
                     target = living;
@@ -822,12 +1054,16 @@ public class ClickGui extends GuiScreen {
                         double v2 = velocity * velocity;
                         double discriminant = v2 * v2 - gravity
                                 * (gravity * horizontal * horizontal + 2.0D * dy * v2);
-                        if (discriminant < 0.0D || horizontal < 0.001D || velocity < 0.1D) break;
+                        if (discriminant < 0.0D || horizontal < 0.001D || velocity < 0.1D) {
+                            break;
+                        }
 
                         double tan = (v2 - Math.sqrt(discriminant)) / (gravity * horizontal);
                         pitchRadians = Math.atan(tan);
                         double cosPitch = Math.cos(pitchRadians);
-                        if (cosPitch <= 0.001D) break;
+                        if (cosPitch <= 0.001D) {
+                            break;
+                        }
 
                         double flightTime = horizontal / (velocity * cosPitch);
                         targetX = target.posX + motionX * flightTime;
@@ -841,15 +1077,14 @@ public class ClickGui extends GuiScreen {
                     float yaw = (float) (Math.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
                     float pitch = (float) (-pitchRadians * 180.0D / Math.PI);
 
-                    mc.thePlayer.sendQueue.addToSendQueue(
-                            new C03PacketPlayer.C05PacketPlayerLook(
-                                    yaw, pitch, mc.thePlayer.onGround
-                            )
-                    );
+                    RotationSmoother.setTargetRotation(yaw, pitch, mc);
+                    if (silentInput != null) {
+                        silentInput.setServerYaw(RotationSmoother.serverYaw);
+                    }
                 }
             }
 
-            // Added: slient
+            // Added: slient and smooth
             // KillAura
             if (killaura != null && killaura.isEnabled()) {
                 long now = System.currentTimeMillis();
@@ -861,14 +1096,19 @@ public class ClickGui extends GuiScreen {
                     boolean targetMonsters = true;
                     boolean targetArmorStands = false;
                     for (Setting setting : killaura.settings) {
-                        if (setting instanceof SliderSetting && setting.name.equals("Range"))
+                        if (setting instanceof SliderSetting && setting.name.equals("Range")) {
                             closestDist = ((SliderSetting) setting).value;
-                        else if (setting instanceof BooleanSetting) {
+                        } else if (setting instanceof BooleanSetting) {
                             BooleanSetting option = (BooleanSetting) setting;
-                            if (option.name.equals("Players")) targetPlayers = option.value;
-                            else if (option.name.equals("Animals")) targetAnimals = option.value;
-                            else if (option.name.equals("Monsters")) targetMonsters = option.value;
-                            else if (option.name.equals("ArmorStands")) targetArmorStands = option.value;
+                            if (option.name.equals("Players")) {
+                                targetPlayers = option.value;
+                            } else if (option.name.equals("Animals")) {
+                                targetAnimals = option.value;
+                            } else if (option.name.equals("Monsters")) {
+                                targetMonsters = option.value;
+                            } else if (option.name.equals("ArmorStands")) {
+                                targetArmorStands = option.value;
+                            }
                         }
                     }
 
@@ -877,13 +1117,25 @@ public class ClickGui extends GuiScreen {
                             mc.theWorld.getEntitiesWithinAABB(EntityLivingBase.class, area);
 
                     for (EntityLivingBase entity : entities) {
-                        if (entity == mc.thePlayer || entity.isDead || entity.getHealth() <= 0) continue;
-                        if (entity instanceof EntityArmorStand && !targetArmorStands) continue;
-                        if (entity instanceof EntityPlayer && !targetPlayers) continue;
-                        if (entity instanceof EntityAnimal && !targetAnimals) continue;
-                        if (entity instanceof IMob && !targetMonsters) continue;
+                        if (entity == mc.thePlayer || entity.isDead || entity.getHealth() <= 0) {
+                            continue;
+                        }
+                        if (entity instanceof EntityArmorStand && !targetArmorStands) {
+                            continue;
+                        }
+                        if (entity instanceof EntityPlayer && !targetPlayers) {
+                            continue;
+                        }
+                        if (entity instanceof EntityAnimal && !targetAnimals) {
+                            continue;
+                        }
+                        if (entity instanceof IMob && !targetMonsters) {
+                            continue;
+                        }
                         if (!(entity instanceof EntityPlayer || entity instanceof EntityAnimal
-                                || entity instanceof IMob || entity instanceof EntityArmorStand)) continue;
+                                || entity instanceof IMob || entity instanceof EntityArmorStand)) {
+                            continue;
+                        }
 
                         double dist = mc.thePlayer.getDistanceToEntity(entity);
                         if (dist < closestDist) {
@@ -901,11 +1153,10 @@ public class ClickGui extends GuiScreen {
                         float yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0F;
                         float pitch = (float) (-(Math.atan2(dy, dist) * 180.0 / Math.PI));
 
-                        mc.thePlayer.sendQueue.addToSendQueue(
-                                new C03PacketPlayer.C05PacketPlayerLook(
-                                        yaw, pitch, mc.thePlayer.onGround
-                                )
-                        );
+                        RotationSmoother.setTargetRotation(yaw, pitch, mc);
+                        if (silentInput != null) {
+                            silentInput.setServerYaw(RotationSmoother.serverYaw);
+                        }
 
                         mc.playerController.attackEntity(mc.thePlayer, target);
                         mc.thePlayer.swingItem();
@@ -961,8 +1212,12 @@ public class ClickGui extends GuiScreen {
         @SubscribeEvent
         public void onRenderWorldLast(RenderWorldLastEvent event) {
             Module esp = ModuleManager.getByName("ESP");
-            if (esp == null || !esp.isEnabled()) return;
-            if (mc.thePlayer == null || mc.theWorld == null || !XainoCheatMain.licenseAccepted) return;
+            if (esp == null || !esp.isEnabled()) {
+                return;
+            }
+            if (mc.thePlayer == null || mc.theWorld == null || !XainoCheatMain.licenseAccepted) {
+                return;
+            }
 
             float partialTicks = event.partialTicks;
             EntityPlayer player = mc.thePlayer;
@@ -990,12 +1245,14 @@ public class ClickGui extends GuiScreen {
                             pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1));
                 }
             }
-            
+
             GL11.glColor4f(1.0F, 0.0F, 0.0F, 1.0F);
             for (Entity entity : mc.theWorld.loadedEntityList) {
                 if (entity instanceof EntityLivingBase && entity != player) {
                     EntityLivingBase living = (EntityLivingBase) entity;
-                    if (living.isDead || living.getHealth() <= 0) continue;
+                    if (living.isDead || living.getHealth() <= 0) {
+                        continue;
+                    }
 
                     double ex = living.lastTickPosX + (living.posX - living.lastTickPosX) * partialTicks;
                     double ey = living.lastTickPosY + (living.posY - living.lastTickPosY) * partialTicks;
