@@ -165,7 +165,7 @@ public class ClickGui extends GuiScreen {
         MOVEMENT("Movement"),
         RENDER("Render"),
         WORLD("World"),
-        NETWORK("Network");
+        NETWORK("Network"); // Added new category, specialy for Blink
 
         public final String title;
 
@@ -223,7 +223,17 @@ public class ClickGui extends GuiScreen {
             add(jumphack);
             add(new Module("NoFall", Category.MOVEMENT));
 
-            add(new Module("ESP", Category.RENDER));
+            // Added: settings for ESP (забыли добавить когда портировали с 1.12.2 на 1.8.9)
+            Module esp = new Module("ESP", Category.RENDER);
+            esp.settings.add(new BooleanSetting("Players", true));
+            esp.settings.add(new BooleanSetting("Animals", true));
+            esp.settings.add(new BooleanSetting("Monsters", true));
+            esp.settings.add(new BooleanSetting("ArmorStands", false));
+            esp.settings.add(new BooleanSetting("Items", true));
+            esp.settings.add(new BooleanSetting("Arrows", true));
+            esp.settings.add(new BooleanSetting("Chests", true));
+            add(esp);
+
             add(new Module("FullBright", Category.RENDER));
             add(new Module("Scaffold", Category.WORLD));
             add(new Module("FastUse", Category.WORLD));
@@ -1326,6 +1336,36 @@ public class ClickGui extends GuiScreen {
                 return;
             }
 
+            boolean showPlayers = true;
+            boolean showAnimals = true;
+            boolean showMonsters = true;
+            boolean showArmorStands = false;
+            boolean showItems = true;
+            boolean showArrows = true;
+            boolean showChests = true;
+
+            for (Setting setting : esp.settings) {
+                if (setting instanceof BooleanSetting) {
+                    BooleanSetting option = (BooleanSetting) setting;
+
+                    if (option.name.equals("Players")) {
+                        showPlayers = option.value;
+                    } else if (option.name.equals("Animals")) {
+                        showAnimals = option.value;
+                    } else if (option.name.equals("Monsters")) {
+                        showMonsters = option.value;
+                    } else if (option.name.equals("ArmorStands")) {
+                        showArmorStands = option.value;
+                    } else if (option.name.equals("Items")) {
+                        showItems = option.value;
+                    } else if (option.name.equals("Arrows")) {
+                        showArrows = option.value;
+                    } else if (option.name.equals("Chests")) {
+                        showChests = option.value;
+                    }
+                }
+            }
+
             float partialTicks = event.partialTicks;
             EntityPlayer player = mc.thePlayer;
 
@@ -1346,11 +1386,13 @@ public class ClickGui extends GuiScreen {
             GL11.glTranslated(-px, -py, -pz);
 
             GL11.glColor4f(0.6F, 0.0F, 1.0F, 1.0F);
-            for (TileEntity te : mc.theWorld.loadedTileEntityList) {
-                if (te instanceof TileEntityChest) {
-                    BlockPos pos = te.getPos();
-                    drawEspBox(new AxisAlignedBB(pos.getX(), pos.getY(), pos.getZ(),
-                            pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1));
+            if (showChests) {
+                for (TileEntity te : mc.theWorld.loadedTileEntityList) {
+                    if (te instanceof TileEntityChest) {
+                        BlockPos pos = te.getPos();
+                        drawEspBox(new AxisAlignedBB(pos.getX(), pos.getY(), pos.getZ(),
+                                pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1));
+                    }
                 }
             }
 
@@ -1360,6 +1402,27 @@ public class ClickGui extends GuiScreen {
                     EntityLivingBase living = (EntityLivingBase) entity;
 
                     if (living.isDead || living.getHealth() <= 0) {
+                        continue;
+                    }
+
+                    if (living instanceof EntityArmorStand && !showArmorStands) {
+                        continue;
+                    }
+
+                    if (living instanceof EntityPlayer && !showPlayers) {
+                        continue;
+                    }
+
+                    if (living instanceof EntityAnimal && !showAnimals) {
+                        continue;
+                    }
+
+                    if (living instanceof IMob && !showMonsters) {
+                        continue;
+                    }
+
+                    if (!(living instanceof EntityPlayer || living instanceof EntityAnimal
+                            || living instanceof IMob || living instanceof EntityArmorStand)) {
                         continue;
                     }
 
@@ -1376,7 +1439,8 @@ public class ClickGui extends GuiScreen {
 
             GL11.glColor4f(0.0F, 1.0F, 0.0F, 1.0F);
             for (Entity entity : mc.theWorld.loadedEntityList) {
-                if (entity instanceof EntityItem || entity instanceof EntityArrow) {
+                if ((entity instanceof EntityItem && showItems)
+                        || (entity instanceof EntityArrow && showArrows)) {
                     double ex = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partialTicks;
                     double ey = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTicks;
                     double ez = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTicks;
