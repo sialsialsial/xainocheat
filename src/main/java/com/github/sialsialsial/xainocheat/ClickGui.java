@@ -4,6 +4,10 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.client.entity.EntityOtherPlayerMP;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
@@ -13,6 +17,8 @@ import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemFood;
+import net.minecraft.item.ItemFishingRod;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
@@ -37,9 +43,11 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.UUID;
 
 public class ClickGui extends GuiScreen {
 
@@ -127,7 +135,8 @@ public class ClickGui extends GuiScreen {
         MOVEMENT("Movement"),
         RENDER("Render"),
         WORLD("World"),
-        NETWORK("Network"); // Added new category, specialy for Blink
+        PLAYER("Player"), // Added new category
+        NETWORK("Network");
 
         public final String title;
         Category(String title) { this.title = title; }
@@ -148,7 +157,15 @@ public class ClickGui extends GuiScreen {
             killaura.settings.add(new BooleanSetting("Animals", true));
             killaura.settings.add(new BooleanSetting("Monsters", true));
             killaura.settings.add(new BooleanSetting("ArmorStands", false));
+            killaura.settings.add(new BooleanSetting("ThroughWalls", false));
             add(killaura);
+
+            Module antibot = new Module("AntiBot", Category.COMBAT);
+            antibot.settings.add(new BooleanSetting("NotInTabList", true));
+            antibot.settings.add(new BooleanSetting("Age", true));
+            antibot.settings.add(new SliderSetting("MinAge", 20.0, 0.0, 120.0));
+            antibot.settings.add(new BooleanSetting("InvalidGround", true));
+            add(antibot);
 
             Module aimbow = new Module("AimBow", Category.COMBAT);
             aimbow.settings.add(new SliderSetting("Range", 16.0, 1.0, 48.0));
@@ -186,9 +203,35 @@ public class ClickGui extends GuiScreen {
             esp.settings.add(new BooleanSetting("Chests", true));
             add(esp);
 
+            Module trajectory = new Module("Trajectory", Category.RENDER);
+            trajectory.settings.add(new BooleanSetting("Bow", true));
+            trajectory.settings.add(new BooleanSetting("Pearl", true));
+            trajectory.settings.add(new BooleanSetting("Snowball", true));
+            trajectory.settings.add(new BooleanSetting("Egg", true));
+            trajectory.settings.add(new BooleanSetting("Potion", true));
+            trajectory.settings.add(new BooleanSetting("Fishing", true));
+            trajectory.settings.add(new SliderSetting("LineWidth", 2.0, 1.0, 5.0));
+            trajectory.settings.add(new SliderSetting("MaxPoints", 200.0, 50.0, 500.0));
+            add(trajectory);
+
+            Module freecam = new Module("Freecam", Category.RENDER);
+            freecam.settings.add(new SliderSetting("Speed", 0.8, 0.1, 3.0));
+            freecam.settings.add(new SliderSetting("VerticalSpeed", 0.5, 0.1, 2.0));
+            freecam.settings.add(new BooleanSetting("NoClip", true));
+            freecam.settings.add(new BooleanSetting("ShowPlayer", true));
+            add(freecam);
+
             add(new Module("FullBright", Category.RENDER));
             add(new Module("Scaffold", Category.WORLD));
             add(new Module("FastUse", Category.WORLD));
+
+            Module autoeat = new Module("AutoEat", Category.PLAYER);
+            autoeat.settings.add(new SliderSetting("Threshold", 14.0, 0.0, 20.0));
+            autoeat.settings.add(new SliderSetting("Delay", 300.0, 100.0, 1000.0));
+            autoeat.settings.add(new TextFieldSetting("Blacklist", "rotten_flesh,spider_eye,chorus_fruit"));
+            autoeat.settings.add(new SliderSetting("CheckInterval", 100.0, 50.0, 500.0));
+            autoeat.settings.add(new BooleanSetting("EatWhileWalking", false));
+            add(autoeat);
 
             Module blink = new Module("Blink", Category.NETWORK);
             blink.settings.add(new SliderSetting("Delay", 1.0, 1.0, 20.0));
@@ -621,8 +664,150 @@ public class ClickGui extends GuiScreen {
         private long lastConfigSave = 0;
         private int lastSlot = -1;
 
+        // Added for AutoEat
+        private long lastAutoEatCheck = 0;
+        private boolean autoEating = false;
+        private long autoEatStopTime = 0;
+
+        // Added for FreeCam
+        public static EntityOtherPlayerMP freecamBody = null;
+        private boolean freecamWasActive = false;
+        private double freecamMotionX, freecamMotionY, freecamMotionZ;
+
+        // Added for AutoEat (reflection)
+        private static java.lang.reflect.Field keyPressedField = null;
+        private static java.lang.reflect.Field rightClickDelayField = null;
+        private static java.lang.reflect.Method rightClickMouseMethod = null;
+
+        // Added for AntiBot
+        private static final Map<UUID, Long> botSpawnTime = new HashMap<UUID, Long>();
+
         public static void register() {
             MinecraftForge.EVENT_BUS.register(new TickHandler());
+        }
+
+        private void setKeyPressed(net.minecraft.client.settings.KeyBinding key, boolean pressed) {
+            try {
+                if (keyPressedField == null) {
+                    keyPressedField = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(
+                            net.minecraft.client.settings.KeyBinding.class,
+                            "pressed", "field_74513_e");
+                    keyPressedField.setAccessible(true);
+                }
+                keyPressedField.set(key, pressed);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        private int getRightClickDelay() {
+            try {
+                if (rightClickDelayField == null) {
+                    rightClickDelayField = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(
+                            Minecraft.class, "rightClickDelayTimer", "field_71429_BC");
+                    rightClickDelayField.setAccessible(true);
+                }
+                return (int) rightClickDelayField.get(mc);
+            } catch (Exception e) {
+                return 4;
+            }
+        }
+
+        private void callRightClickMouse() {
+            try {
+                if (rightClickMouseMethod == null) {
+                    rightClickMouseMethod = Minecraft.class.getDeclaredMethod("rightClickMouse");
+                    rightClickMouseMethod.setAccessible(true);
+                }
+                rightClickMouseMethod.invoke(mc);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        // Added: AntiBot
+        // AntiBot
+        private boolean isBot(EntityLivingBase entity) {
+            Module antibot = ModuleManager.getByName("AntiBot");
+            if (antibot == null || !antibot.isEnabled()) return false;
+            if (!(entity instanceof EntityPlayer)) return false;
+
+            EntityPlayer p = (EntityPlayer) entity;
+            if (p == mc.thePlayer) return false;
+
+            boolean checkNotInTab = true;
+            boolean checkAge = true;
+            boolean checkInvalidGround = true;
+            double minAge = 20.0;
+            for (Setting s : antibot.settings) {
+                if (s instanceof BooleanSetting) {
+                    if (s.name.equals("NotInTabList")) checkNotInTab = ((BooleanSetting) s).value;
+                    else if (s.name.equals("Age")) checkAge = ((BooleanSetting) s).value;
+                    else if (s.name.equals("InvalidGround")) checkInvalidGround = ((BooleanSetting) s).value;
+                } else if (s instanceof SliderSetting && s.name.equals("MinAge")) {
+                    minAge = ((SliderSetting) s).value;
+                }
+            }
+
+            // NotInTabList
+            if (checkNotInTab) {
+                try {
+                    if (mc.getNetHandler().getPlayerInfo(p.getUniqueID()) == null) {
+                        return true;
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            // Age
+            if (checkAge) {
+                Long spawn = botSpawnTime.get(p.getUniqueID());
+                if (spawn == null) {
+                    botSpawnTime.put(p.getUniqueID(), System.currentTimeMillis());
+                } else {
+                    if (System.currentTimeMillis() - spawn < minAge * 50L) {
+                        return true;
+                    }
+                }
+            }
+
+            // InvalidGround
+            if (checkInvalidGround && p.onGround) {
+                BlockPos below = new BlockPos(p.posX, p.posY - 0.1, p.posZ);
+                if (mc.theWorld.isAirBlock(below)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void updateBotSpawnTimes() {
+            for (Entity e : mc.theWorld.loadedEntityList) {
+                if (e instanceof EntityPlayer && e != mc.thePlayer) {
+                    if (!botSpawnTime.containsKey(e.getUniqueID())) {
+                        botSpawnTime.put(e.getUniqueID(), System.currentTimeMillis());
+                    }
+                }
+            }
+        }
+
+        // Line of Sight
+        private boolean canSee(EntityLivingBase target) {
+            Module killaura = ModuleManager.getByName("KillAura");
+            if (killaura != null) {
+                for (Setting s : killaura.settings)
+                    if (s instanceof BooleanSetting && s.name.equals("ThroughWalls"))
+                        if (((BooleanSetting) s).value) return true;
+            }
+
+            Vec3 eyePos = mc.thePlayer.getPositionEyes(1.0F);
+            Vec3 targetPos = new Vec3(
+                    target.posX,
+                    target.posY + target.height * 0.5,
+                    target.posZ
+            );
+            MovingObjectPosition hit = mc.theWorld.rayTraceBlocks(eyePos, targetPos, false, true, false);
+            return hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK;
         }
 
         private int findBlockSlot() {
@@ -648,6 +833,8 @@ public class ClickGui extends GuiScreen {
             if (mc.thePlayer == null || mc.theWorld == null) return;
             if (!XainoCheatMain.licenseAccepted) return;
 
+            updateBotSpawnTimes();
+
             if (System.currentTimeMillis() - lastConfigSave >= 1000L) {
                 ModuleManager.saveConfig();
                 lastConfigSave = System.currentTimeMillis();
@@ -660,6 +847,8 @@ public class ClickGui extends GuiScreen {
             Module scaffold = ModuleManager.getByName("Scaffold");
             Module fastuse = ModuleManager.getByName("FastUse");
             Module aimbow = ModuleManager.getByName("AimBow");
+            Module autoeat = ModuleManager.getByName("AutoEat");
+            Module freecam = ModuleManager.getByName("Freecam");
 
             // FastUse
             if (fastuse != null && fastuse.isEnabled()) {
@@ -740,7 +929,6 @@ public class ClickGui extends GuiScreen {
                 mc.thePlayer.motionZ = mz;
             }
 
-            // Cutted: убран silent до лучших времен
             // AimBow
             if (aimbow != null && aimbow.isEnabled()
                     && mc.thePlayer.getHeldItem() != null
@@ -758,6 +946,7 @@ public class ClickGui extends GuiScreen {
 
                     EntityLivingBase living = (EntityLivingBase) entity;
                     if (living == mc.thePlayer || living.isDead || living.getHealth() <= 0.0F) continue;
+                    if (isBot(living)) continue;
 
                     boolean targetPlayers = true;
                     boolean targetAnimals = true;
@@ -852,7 +1041,6 @@ public class ClickGui extends GuiScreen {
                 }
             }
 
-            // Cutted: убран silent до лучших времен
             // KillAura
             if (killaura != null && killaura.isEnabled()) {
                 long now = System.currentTimeMillis();
@@ -881,6 +1069,7 @@ public class ClickGui extends GuiScreen {
 
                     for (EntityLivingBase entity : entities) {
                         if (entity == mc.thePlayer || entity.isDead || entity.getHealth() <= 0) continue;
+                        if (isBot(entity)) continue;
                         if (entity instanceof EntityArmorStand && !targetArmorStands) continue;
                         if (entity instanceof EntityPlayer && !targetPlayers) continue;
                         if (entity instanceof EntityAnimal && !targetAnimals) continue;
@@ -895,7 +1084,7 @@ public class ClickGui extends GuiScreen {
                         }
                     }
 
-                    if (target != null) {
+                    if (target != null && canSee(target)) {
                         double dx = target.posX - mc.thePlayer.posX;
                         double dz = target.posZ - mc.thePlayer.posZ;
                         double dy = (target.posY + target.getEyeHeight()) - (mc.thePlayer.posY + mc.thePlayer.getEyeHeight());
@@ -912,6 +1101,144 @@ public class ClickGui extends GuiScreen {
                         lastAttackTime = now;
                     }
                 }
+            }
+
+            // AutoEat
+            if (autoeat != null && autoeat.isEnabled()) {
+                long now = System.currentTimeMillis();
+                double threshold = 14.0;
+                double delay = 300.0;
+                double checkInterval = 100.0;
+                String blacklist = "rotten_flesh,spider_eye,chorus_fruit";
+                boolean eatWhileWalking = false;
+                for (Setting s : autoeat.settings) {
+                    if (s instanceof SliderSetting) {
+                        if (s.name.equals("Threshold")) threshold = ((SliderSetting) s).value;
+                        else if (s.name.equals("Delay")) delay = ((SliderSetting) s).value;
+                        else if (s.name.equals("CheckInterval")) checkInterval = ((SliderSetting) s).value;
+                    } else if (s instanceof TextFieldSetting && s.name.equals("Blacklist")) {
+                        blacklist = ((TextFieldSetting) s).text;
+                    } else if (s instanceof BooleanSetting && s.name.equals("EatWhileWalking")) {
+                        eatWhileWalking = ((BooleanSetting) s).value;
+                    }
+                }
+
+                if (autoEating) {
+                    if (!mc.thePlayer.isUsingItem()) {
+                        setKeyPressed(mc.gameSettings.keyBindUseItem, false);
+                        autoEating = false;
+                    } else if (now >= autoEatStopTime) {
+                        setKeyPressed(mc.gameSettings.keyBindUseItem, false);
+                        autoEating = false;
+                    }
+                } else if (now - lastAutoEatCheck >= checkInterval) {
+                    lastAutoEatCheck = now;
+                    if (mc.thePlayer.getFoodStats().getFoodLevel() <= threshold
+                            && !mc.thePlayer.isUsingItem()
+                            && getRightClickDelay() == 0) {
+                        if (eatWhileWalking || !(mc.gameSettings.keyBindForward.isKeyDown()
+                                || mc.gameSettings.keyBindBack.isKeyDown()
+                                || mc.gameSettings.keyBindLeft.isKeyDown()
+                                || mc.gameSettings.keyBindRight.isKeyDown())) {
+                            int foodSlot = -1;
+                            double bestSaturation = -1;
+                            for (int i = 0; i < 9; i++) {
+                                ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
+                                if (stack == null) continue;
+                                if (!(stack.getItem() instanceof ItemFood)) continue;
+                                String name = stack.getItem().getRegistryName().getResourcePath();
+                                boolean banned = false;
+                                for (String b : blacklist.split(",")) {
+                                    if (name.contains(b.trim())) { banned = true; break; }
+                                }
+                                if (banned) continue;
+                                ItemFood food = (ItemFood) stack.getItem();
+                                double sat = food.getHealAmount(stack);
+                                if (sat > bestSaturation) {
+                                    bestSaturation = sat;
+                                    foodSlot = i;
+                                }
+                            }
+                            if (foodSlot != -1) {
+                                mc.thePlayer.inventory.currentItem = foodSlot;
+                                setKeyPressed(mc.gameSettings.keyBindUseItem, true);
+                                callRightClickMouse();
+                                autoEating = true;
+                                autoEatStopTime = now + (long) delay;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Freecam
+            if (freecam != null && freecam.isEnabled()) {
+                if (!freecamWasActive) {
+                    freecamWasActive = true;
+
+                    freecamMotionX = mc.thePlayer.motionX;
+                    freecamMotionY = mc.thePlayer.motionY;
+                    freecamMotionZ = mc.thePlayer.motionZ;
+
+                    freecamBody = new EntityOtherPlayerMP(mc.theWorld, mc.thePlayer.getGameProfile());
+                    freecamBody.copyLocationAndAnglesFrom(mc.thePlayer);
+                    freecamBody.rotationYawHead = mc.thePlayer.rotationYawHead;
+                    freecamBody.renderYawOffset = mc.thePlayer.renderYawOffset;
+                    freecamBody.chasingPosX = freecamBody.posX;
+                    freecamBody.chasingPosY = freecamBody.posY;
+                    freecamBody.chasingPosZ = freecamBody.posZ;
+                    mc.theWorld.addEntityToWorld(-(int)(Math.random() * 10000), freecamBody);
+                }
+
+                boolean noclip = true;
+                for (Setting s : freecam.settings)
+                    if (s instanceof BooleanSetting && s.name.equals("NoClip"))
+                        noclip = ((BooleanSetting) s).value;
+                if (noclip) {
+                    mc.thePlayer.noClip = true;
+                    mc.thePlayer.onGround = false;
+                    mc.thePlayer.fallDistance = 0;
+                }
+
+                double speed = 0.8;
+                double verticalSpeed = 0.5;
+                for (Setting s : freecam.settings) {
+                    if (s instanceof SliderSetting) {
+                        if (s.name.equals("Speed")) speed = ((SliderSetting) s).value;
+                        else if (s.name.equals("VerticalSpeed")) verticalSpeed = ((SliderSetting) s).value;
+                    }
+                }
+
+                float yaw = (float) Math.toRadians(mc.thePlayer.rotationYaw);
+                double mx = 0, my = 0, mz = 0;
+                if (mc.gameSettings.keyBindJump.isKeyDown()) my = verticalSpeed;
+                if (mc.gameSettings.keyBindSneak.isKeyDown()) my = -verticalSpeed;
+                if (mc.gameSettings.keyBindForward.isKeyDown()) { mx -= Math.sin(yaw) * speed; mz += Math.cos(yaw) * speed; }
+                if (mc.gameSettings.keyBindBack.isKeyDown()) { mx += Math.sin(yaw) * speed; mz -= Math.cos(yaw) * speed; }
+                if (mc.gameSettings.keyBindLeft.isKeyDown()) { mx += Math.cos(yaw) * speed; mz += Math.sin(yaw) * speed; }
+                if (mc.gameSettings.keyBindRight.isKeyDown()) { mx -= Math.cos(yaw) * speed; mz -= Math.sin(yaw) * speed; }
+
+                mc.thePlayer.motionX = mx;
+                mc.thePlayer.motionY = my;
+                mc.thePlayer.motionZ = mz;
+            } else if (freecamWasActive) {
+                freecamWasActive = false;
+
+                if (freecamBody != null) {
+                    mc.thePlayer.setPositionAndRotation(
+                            freecamBody.posX, freecamBody.posY, freecamBody.posZ,
+                            mc.thePlayer.rotationYaw, mc.thePlayer.rotationPitch
+                    );
+                    mc.theWorld.removeEntityFromWorld(freecamBody.getEntityId());
+                    freecamBody = null;
+                }
+
+                mc.thePlayer.motionX = freecamMotionX;
+                mc.thePlayer.motionY = freecamMotionY;
+                mc.thePlayer.motionZ = freecamMotionZ;
+
+                mc.thePlayer.noClip = false;
+                mc.thePlayer.fallDistance = 0;
             }
 
             // Scaffold
@@ -956,32 +1283,12 @@ public class ClickGui extends GuiScreen {
             }
         }
 
-        // ESP
+        // ESP + Trajectory + Freecam body
         @SubscribeEvent
         public void onRenderWorldLast(RenderWorldLastEvent event) {
             Module esp = ModuleManager.getByName("ESP");
-            if (esp == null || !esp.isEnabled()) return;
+            Module trajectory = ModuleManager.getByName("Trajectory");
             if (mc.thePlayer == null || mc.theWorld == null || !XainoCheatMain.licenseAccepted) return;
-
-            boolean showPlayers = true;
-            boolean showAnimals = true;
-            boolean showMonsters = true;
-            boolean showArmorStands = false;
-            boolean showItems = true;
-            boolean showArrows = true;
-            boolean showChests = true;
-            for (Setting setting : esp.settings) {
-                if (setting instanceof BooleanSetting) {
-                    BooleanSetting option = (BooleanSetting) setting;
-                    if (option.name.equals("Players")) showPlayers = option.value;
-                    else if (option.name.equals("Animals")) showAnimals = option.value;
-                    else if (option.name.equals("Monsters")) showMonsters = option.value;
-                    else if (option.name.equals("ArmorStands")) showArmorStands = option.value;
-                    else if (option.name.equals("Items")) showItems = option.value;
-                    else if (option.name.equals("Arrows")) showArrows = option.value;
-                    else if (option.name.equals("Chests")) showChests = option.value;
-                }
-            }
 
             float partialTicks = event.partialTicks;
             EntityPlayer player = mc.thePlayer;
@@ -1002,52 +1309,249 @@ public class ClickGui extends GuiScreen {
             GL11.glPushMatrix();
             GL11.glTranslated(-px, -py, -pz);
 
-            GL11.glColor4f(0.6F, 0.0F, 1.0F, 1.0F);
-            if (showChests) {
-                for (TileEntity te : mc.theWorld.loadedTileEntityList) {
-                    if (te instanceof TileEntityChest) {
-                        BlockPos pos = te.getPos();
-                        drawEspBox(new AxisAlignedBB(pos.getX(), pos.getY(), pos.getZ(),
-                                pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1));
+            // ESP
+            if (esp != null && esp.isEnabled()) {
+                boolean showPlayers = true;
+                boolean showAnimals = true;
+                boolean showMonsters = true;
+                boolean showArmorStands = false;
+                boolean showItems = true;
+                boolean showArrows = true;
+                boolean showChests = true;
+                for (Setting setting : esp.settings) {
+                    if (setting instanceof BooleanSetting) {
+                        BooleanSetting option = (BooleanSetting) setting;
+                        if (option.name.equals("Players")) showPlayers = option.value;
+                        else if (option.name.equals("Animals")) showAnimals = option.value;
+                        else if (option.name.equals("Monsters")) showMonsters = option.value;
+                        else if (option.name.equals("ArmorStands")) showArmorStands = option.value;
+                        else if (option.name.equals("Items")) showItems = option.value;
+                        else if (option.name.equals("Arrows")) showArrows = option.value;
+                        else if (option.name.equals("Chests")) showChests = option.value;
+                    }
+                }
+
+                GL11.glColor4f(0.6F, 0.0F, 1.0F, 1.0F);
+                if (showChests) {
+                    for (TileEntity te : mc.theWorld.loadedTileEntityList) {
+                        if (te instanceof TileEntityChest) {
+                            BlockPos pos = te.getPos();
+                            drawEspBox(new AxisAlignedBB(pos.getX(), pos.getY(), pos.getZ(),
+                                    pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1));
+                        }
+                    }
+                }
+
+                GL11.glColor4f(1.0F, 0.0F, 0.0F, 1.0F);
+                for (Entity entity : mc.theWorld.loadedEntityList) {
+                    if (entity instanceof EntityLivingBase && entity != player) {
+                        EntityLivingBase living = (EntityLivingBase) entity;
+                        if (living.isDead || living.getHealth() <= 0) continue;
+                        if (living instanceof EntityArmorStand && !showArmorStands) continue;
+                        if (living instanceof EntityPlayer && !showPlayers) continue;
+                        if (living instanceof EntityAnimal && !showAnimals) continue;
+                        if (living instanceof IMob && !showMonsters) continue;
+                        if (!(living instanceof EntityPlayer || living instanceof EntityAnimal
+                                || living instanceof IMob || living instanceof EntityArmorStand)) continue;
+
+                        double ex = living.lastTickPosX + (living.posX - living.lastTickPosX) * partialTicks;
+                        double ey = living.lastTickPosY + (living.posY - living.lastTickPosY) * partialTicks;
+                        double ez = living.lastTickPosZ + (living.posZ - living.lastTickPosZ) * partialTicks;
+
+                        AxisAlignedBB box = living.getEntityBoundingBox()
+                                .offset(ex - living.posX, ey - living.posY, ez - living.posZ)
+                                .expand(0.1, 0.1, 0.1);
+                        drawEspBox(box);
+                    }
+                }
+
+                GL11.glColor4f(0.0F, 1.0F, 0.0F, 1.0F);
+                for (Entity entity : mc.theWorld.loadedEntityList) {
+                    if ((entity instanceof EntityItem && showItems)
+                            || (entity instanceof EntityArrow && showArrows)) {
+                        double ex = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partialTicks;
+                        double ey = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTicks;
+                        double ez = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTicks;
+
+                        AxisAlignedBB box = entity.getEntityBoundingBox()
+                                .offset(ex - entity.posX, ey - entity.posY, ez - entity.posZ)
+                                .expand(0.1, 0.1, 0.1);
+                        drawEspBox(box);
                     }
                 }
             }
 
-            GL11.glColor4f(1.0F, 0.0F, 0.0F, 1.0F);
-            for (Entity entity : mc.theWorld.loadedEntityList) {
-                if (entity instanceof EntityLivingBase && entity != player) {
-                    EntityLivingBase living = (EntityLivingBase) entity;
-                    if (living.isDead || living.getHealth() <= 0) continue;
-                    if (living instanceof EntityArmorStand && !showArmorStands) continue;
-                    if (living instanceof EntityPlayer && !showPlayers) continue;
-                    if (living instanceof EntityAnimal && !showAnimals) continue;
-                    if (living instanceof IMob && !showMonsters) continue;
-                    if (!(living instanceof EntityPlayer || living instanceof EntityAnimal
-                            || living instanceof IMob || living instanceof EntityArmorStand)) continue;
-
-                    double ex = living.lastTickPosX + (living.posX - living.lastTickPosX) * partialTicks;
-                    double ey = living.lastTickPosY + (living.posY - living.lastTickPosY) * partialTicks;
-                    double ez = living.lastTickPosZ + (living.posZ - living.lastTickPosZ) * partialTicks;
-
-                    AxisAlignedBB box = living.getEntityBoundingBox()
-                            .offset(ex - living.posX, ey - living.posY, ez - living.posZ)
+            // Freecam
+            if (TickHandler.freecamBody != null) {
+                boolean showPlayer = true;
+                Module freecamMod = ModuleManager.getByName("Freecam");
+                if (freecamMod != null) {
+                    for (Setting s : freecamMod.settings)
+                        if (s instanceof BooleanSetting && s.name.equals("ShowPlayer"))
+                            showPlayer = ((BooleanSetting) s).value;
+                }
+                if (showPlayer) {
+                    GL11.glColor4f(0.0F, 1.0F, 1.0F, 1.0F);
+                    double ex = TickHandler.freecamBody.lastTickPosX + (TickHandler.freecamBody.posX - TickHandler.freecamBody.lastTickPosX) * partialTicks;
+                    double ey = TickHandler.freecamBody.lastTickPosY + (TickHandler.freecamBody.posY - TickHandler.freecamBody.lastTickPosY) * partialTicks;
+                    double ez = TickHandler.freecamBody.lastTickPosZ + (TickHandler.freecamBody.posZ - TickHandler.freecamBody.lastTickPosZ) * partialTicks;
+                    AxisAlignedBB box = TickHandler.freecamBody.getEntityBoundingBox()
+                            .offset(ex - TickHandler.freecamBody.posX, ey - TickHandler.freecamBody.posY, ez - TickHandler.freecamBody.posZ)
                             .expand(0.1, 0.1, 0.1);
                     drawEspBox(box);
                 }
             }
 
-            GL11.glColor4f(0.0F, 1.0F, 0.0F, 1.0F);
-            for (Entity entity : mc.theWorld.loadedEntityList) {
-                if ((entity instanceof EntityItem && showItems)
-                        || (entity instanceof EntityArrow && showArrows)) {
-                    double ex = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partialTicks;
-                    double ey = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTicks;
-                    double ez = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTicks;
+            // Trajectory
+            if (trajectory != null && trajectory.isEnabled()) {
+                boolean showBow = true, showPearl = true, showSnowball = true, showEgg = true, showPotion = true, showFishing = true;
+                double lineWidth = 2.0;
+                double maxPoints = 200.0;
+                for (Setting s : trajectory.settings) {
+                    if (s instanceof BooleanSetting) {
+                        if (s.name.equals("Bow")) showBow = ((BooleanSetting) s).value;
+                        else if (s.name.equals("Pearl")) showPearl = ((BooleanSetting) s).value;
+                        else if (s.name.equals("Snowball")) showSnowball = ((BooleanSetting) s).value;
+                        else if (s.name.equals("Egg")) showEgg = ((BooleanSetting) s).value;
+                        else if (s.name.equals("Potion")) showPotion = ((BooleanSetting) s).value;
+                        else if (s.name.equals("Fishing")) showFishing = ((BooleanSetting) s).value;
+                    } else if (s instanceof SliderSetting) {
+                        if (s.name.equals("LineWidth")) lineWidth = ((SliderSetting) s).value;
+                        else if (s.name.equals("MaxPoints")) maxPoints = ((SliderSetting) s).value;
+                    }
+                }
 
-                    AxisAlignedBB box = entity.getEntityBoundingBox()
-                            .offset(ex - entity.posX, ey - entity.posY, ez - entity.posZ)
-                            .expand(0.1, 0.1, 0.1);
-                    drawEspBox(box);
+                ItemStack held = mc.thePlayer.getHeldItem();
+                boolean shouldShow = false;
+                float initialVelocity = 0f;
+                float gravity = 0.03f;
+                float drag = 0.99f;
+                float hitSize = 0.5f;
+
+                if (held != null && held.getItem() == net.minecraft.init.Items.bow && showBow && mc.thePlayer.isUsingItem()) {
+                    shouldShow = true;
+                    float draw = (float) mc.thePlayer.getItemInUseDuration() / 20.0f;
+                    draw = (draw * draw + draw * 2.0f) / 3.0f;
+                    initialVelocity = Math.min(draw, 1.0f) * 3.0f;
+                    gravity = 0.05f;
+                } else if (held != null && held.getItem() == net.minecraft.init.Items.ender_pearl && showPearl) {
+                    shouldShow = true;
+                    initialVelocity = 1.5f;
+                    gravity = 0.03f;
+                } else if (held != null && held.getItem() == net.minecraft.init.Items.snowball && showSnowball) {
+                    shouldShow = true;
+                    initialVelocity = 1.5f;
+                    gravity = 0.03f;
+                } else if (held != null && held.getItem() == net.minecraft.init.Items.egg && showEgg) {
+                    shouldShow = true;
+                    initialVelocity = 1.5f;
+                    gravity = 0.03f;
+                } else if (held != null && held.getItem() == net.minecraft.init.Items.splash_potion && showPotion) {
+                    shouldShow = true;
+                    initialVelocity = 0.5f;
+                    gravity = 0.05f;
+                } else if (held != null && held.getItem() instanceof ItemFishingRod && showFishing) {
+                    shouldShow = true;
+                    initialVelocity = 1.2f;
+                    gravity = 0.04f;
+                    drag = 0.92f;
+                }
+
+                if (shouldShow) {
+                    double motionX = -Math.sin(Math.toRadians(mc.thePlayer.rotationYaw)) * Math.cos(Math.toRadians(mc.thePlayer.rotationPitch));
+                    double motionY = -Math.sin(Math.toRadians(mc.thePlayer.rotationPitch));
+                    double motionZ = Math.cos(Math.toRadians(mc.thePlayer.rotationYaw)) * Math.cos(Math.toRadians(mc.thePlayer.rotationPitch));
+
+                    motionX *= initialVelocity;
+                    motionY *= initialVelocity;
+                    motionZ *= initialVelocity;
+
+                    double startX = player.lastTickPosX + (player.posX - player.lastTickPosX) * partialTicks;
+                    double startY = player.lastTickPosY + (player.posY - player.lastTickPosY) * partialTicks + player.getEyeHeight() - 0.1;
+                    double startZ = player.lastTickPosZ + (player.posZ - player.lastTickPosZ) * partialTicks;
+
+                    List<Vec3> path = new ArrayList<Vec3>();
+                    double tx = startX, ty = startY, tz = startZ;
+                    double vx = motionX, vy = motionY, vz = motionZ;
+                    boolean hitBlock = false;
+                    boolean hitEntity = false;
+                    Vec3 hitPos = null;
+
+                    for (int tick = 0; tick < maxPoints; tick++) {
+                        for (int sub = 0; sub < 5; sub++) {
+                            path.add(new Vec3(tx, ty, tz));
+                            tx += vx / 5.0;
+                            ty += vy / 5.0;
+                            tz += vz / 5.0;
+                        }
+
+                        vx *= drag;
+                        vy = vy * drag - gravity;
+                        vz *= drag;
+
+                        MovingObjectPosition blockHit = mc.theWorld.rayTraceBlocks(
+                                new Vec3(tx - vx, ty - vy, tz - vz),
+                                new Vec3(tx, ty, tz),
+                                false, true, false
+                        );
+                        if (blockHit != null && blockHit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
+                            hitBlock = true;
+                            hitPos = new Vec3(tx, ty, tz);
+                            break;
+                        }
+
+                        AxisAlignedBB checkBox = new AxisAlignedBB(tx - hitSize, ty - hitSize, tz - hitSize,
+                                tx + hitSize, ty + hitSize, tz + hitSize);
+                        List<Entity> entities = mc.theWorld.getEntitiesWithinAABBExcludingEntity(mc.thePlayer, checkBox);
+                        for (Entity e : entities) {
+                            if (e instanceof EntityLivingBase && !((EntityLivingBase) e).isDead) {
+                                hitEntity = true;
+                                hitPos = new Vec3(tx, ty, tz);
+                                break;
+                            }
+                        }
+                        if (hitEntity) break;
+                    }
+
+                    if (hitPos == null) hitPos = new Vec3(tx, ty, tz);
+
+                    Tessellator tess = Tessellator.getInstance();
+                    WorldRenderer buf = tess.getWorldRenderer();
+
+                    GlStateManager.disableDepth();
+                    GlStateManager.depthMask(false);
+                    GlStateManager.disableTexture2D();
+                    GlStateManager.enableBlend();
+                    GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    GL11.glLineWidth((float) lineWidth);
+
+                    float r = hitEntity ? 1.0f : (hitBlock ? 0.0f : 1.0f);
+                    float g = hitEntity ? 0.0f : (hitBlock ? 1.0f : 1.0f);
+                    float b = 0.0f;
+
+                    buf.begin(GL11.GL_LINE_STRIP, DefaultVertexFormats.POSITION_COLOR);
+                    for (Vec3 point : path) {
+                        buf.pos(point.xCoord, point.yCoord, point.zCoord).color(r, g, b, 0.75f).endVertex();
+                    }
+                    tess.draw();
+
+                    double boxX = hitPos.xCoord - 0.5;
+                    double boxY = hitPos.yCoord - 0.5;
+                    double boxZ = hitPos.zCoord - 0.5;
+
+                    buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_COLOR);
+                    drawSolidBox(buf, boxX, boxY, boxZ, r, g, b, 0.25f);
+                    tess.draw();
+
+                    buf.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION_COLOR);
+                    drawOutlinedBox(buf, boxX, boxY, boxZ, r, g, b, 0.75f);
+                    tess.draw();
+
+                    GL11.glLineWidth(2.0F);
+                    GlStateManager.disableBlend();
+                    GlStateManager.enableTexture2D();
+                    GlStateManager.depthMask(true);
+                    GlStateManager.enableDepth();
                 }
             }
 
@@ -1059,6 +1563,48 @@ public class ClickGui extends GuiScreen {
             GlStateManager.enableDepth();
             GlStateManager.enableTexture2D();
             GlStateManager.popMatrix();
+        }
+
+        private void drawSolidBox(WorldRenderer buf, double x, double y, double z, float r, float g, float b, float a) {
+            buf.pos(x, y, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x, y, z).color(r, g, b, a).endVertex();
+            buf.pos(x, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z).color(r, g, b, a).endVertex();
+            buf.pos(x, y, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y, z).color(r, g, b, a).endVertex();
+            buf.pos(x, y, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z + 1).color(r, g, b, a).endVertex();
+        }
+
+        private void drawOutlinedBox(WorldRenderer buf, double x, double y, double z, float r, float g, float b, float a) {
+            buf.pos(x, y, z).color(r, g, b, a).endVertex(); buf.pos(x + 1, y, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z).color(r, g, b, a).endVertex(); buf.pos(x + 1, y, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z + 1).color(r, g, b, a).endVertex(); buf.pos(x, y, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y, z + 1).color(r, g, b, a).endVertex(); buf.pos(x, y, z).color(r, g, b, a).endVertex();
+            buf.pos(x, y + 1, z).color(r, g, b, a).endVertex(); buf.pos(x + 1, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y + 1, z).color(r, g, b, a).endVertex(); buf.pos(x + 1, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y + 1, z + 1).color(r, g, b, a).endVertex(); buf.pos(x, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y + 1, z + 1).color(r, g, b, a).endVertex(); buf.pos(x, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x, y, z).color(r, g, b, a).endVertex(); buf.pos(x, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z).color(r, g, b, a).endVertex(); buf.pos(x + 1, y + 1, z).color(r, g, b, a).endVertex();
+            buf.pos(x + 1, y, z + 1).color(r, g, b, a).endVertex(); buf.pos(x + 1, y + 1, z + 1).color(r, g, b, a).endVertex();
+            buf.pos(x, y, z + 1).color(r, g, b, a).endVertex(); buf.pos(x, y + 1, z + 1).color(r, g, b, a).endVertex();
         }
 
         private void drawEspBox(AxisAlignedBB box) {
