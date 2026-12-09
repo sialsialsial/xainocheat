@@ -1146,7 +1146,7 @@ public class ClickGui extends GuiScreen {
                                 ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
                                 if (stack == null) continue;
                                 if (!(stack.getItem() instanceof ItemFood)) continue;
-                                String name = stack.getItem().getRegistryName().getResourcePath();
+                                String name = stack.getItem().getRegistryName();
                                 boolean banned = false;
                                 for (String b : blacklist.split(",")) {
                                     if (name.contains(b.trim())) { banned = true; break; }
@@ -1446,7 +1446,8 @@ public class ClickGui extends GuiScreen {
                     shouldShow = true;
                     initialVelocity = 1.5f;
                     gravity = 0.03f;
-                } else if (held != null && held.getItem() == net.minecraft.init.Items.splash_potion && showPotion) {
+                } else if (held != null && held.getItem() == net.minecraft.init.Items.potion
+                        && (held.getMetadata() & 16384) != 0 && showPotion) {
                     shouldShow = true;
                     initialVelocity = 0.5f;
                     gravity = 0.05f;
