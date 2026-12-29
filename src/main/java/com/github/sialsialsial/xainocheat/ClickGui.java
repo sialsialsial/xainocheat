@@ -1011,22 +1011,26 @@ public class ClickGui extends GuiScreen {
                         }
                     }
                     if (!delayEnabled) {
-                        blinkSending = true;
-                        while (!blinkPackets.isEmpty()) {
-                            mc.thePlayer.sendQueue.addToSendQueue(blinkPackets.poll());
+                        if (mc.thePlayer.sendQueue != null) {
+                            blinkSending = true;
+                            while (!blinkPackets.isEmpty()) {
+                                mc.thePlayer.sendQueue.addToSendQueue(blinkPackets.poll());
+                            }
+                            blinkSending = false;
                         }
-                        blinkSending = false;
                         blinkDisableTime = 0;
                     } else {
                         if (blinkDisableTime == 0) {
                             blinkDisableTime = System.currentTimeMillis();
                         }
                         if (System.currentTimeMillis() - blinkDisableTime >= (long)(delayTicks * 50.0)) {
-                            blinkSending = true;
-                            while (!blinkPackets.isEmpty()) {
-                                mc.thePlayer.sendQueue.addToSendQueue(blinkPackets.poll());
+                            if (mc.thePlayer.sendQueue != null) {
+                                blinkSending = true;
+                                while (!blinkPackets.isEmpty()) {
+                                    mc.thePlayer.sendQueue.addToSendQueue(blinkPackets.poll());
+                                }
+                                blinkSending = false;
                             }
-                            blinkSending = false;
                             blinkDisableTime = 0;
                         }
                     }
