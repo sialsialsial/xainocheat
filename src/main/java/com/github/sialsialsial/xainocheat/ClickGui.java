@@ -637,7 +637,7 @@ public class ClickGui extends GuiScreen {
                 cy += 18;
             }
 
-            // AddedBind button
+            // Added: Bind button
             if (mouseButton == 0 && isHovered(mouseX, mouseY, sp.x + 4, cy + 1, SETTINGS_WIDTH - 8, 14)) {
                 sp.module.binding = true;
                 return;
@@ -1679,7 +1679,7 @@ public class ClickGui extends GuiScreen {
                     shouldShow = true;
                     initialVelocity = 1.5f;
                     gravity = 0.03f;
-                } else if (held != null && held.getItem() == net.minecraft.init.Items.potion
+                } else if (held != null && held.getItem() == net.minecraft.init.Items.potionitem
                         && (held.getMetadata() & 16384) != 0 && showPotion) {
                     shouldShow = true;
                     initialVelocity = 0.5f;
