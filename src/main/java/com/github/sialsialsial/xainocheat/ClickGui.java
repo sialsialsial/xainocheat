@@ -126,6 +126,7 @@ public class ClickGui extends GuiScreen {
         public boolean expanded = false;
         public int bind = -1;
         public boolean binding = false;
+        public boolean bindWasDown = false;
 
         public Module(String name, Category category) {
             this.name = name;
@@ -722,6 +723,7 @@ public class ClickGui extends GuiScreen {
         for (Module m : ModuleManager.getAll()) {
             if (m.binding) {
                 m.bind = (keyCode == Keyboard.KEY_ESCAPE) ? -1 : keyCode;
+                m.bindWasDown = m.bind != -1;
                 m.binding = false;
                 ModuleManager.saveConfig();
                 return;
@@ -965,16 +967,19 @@ public class ClickGui extends GuiScreen {
 
             // Bind handling
             for (Module m : ModuleManager.getAll()) {
-                if (m.bind != -1 && Keyboard.isKeyDown(m.bind)) {
-                    if (!m.binding) {
-                        m.binding = true;
-                        m.toggle();
-                    }
-                } else if (m.bind != -1) {
-                    if (m.binding && mc.currentScreen == null) {
-                        m.binding = false;
-                    }
+                if (m.bind == -1) {
+                    m.bindWasDown = false;
+                    continue;
                 }
+                if (mc.currentScreen != null) {
+                    m.bindWasDown = Keyboard.isKeyDown(m.bind);
+                    continue;
+                }
+                boolean bindDown = Keyboard.isKeyDown(m.bind);
+                if (bindDown && !m.bindWasDown) {
+                    m.toggle();
+                }
+                m.bindWasDown = bindDown;
             }
 
             Module fullbright = ModuleManager.getByName("FullBright");
