@@ -1381,7 +1381,7 @@ public class ClickGui extends GuiScreen {
                     freecamBody.chasingPosY = freecamBody.posY;
                     freecamBody.chasingPosZ = freecamBody.posZ;
                     mc.theWorld.addEntityToWorld(-9999, freecamBody);
-                    mc.renderViewEntity = freecamBody;
+                    mc.setRenderViewEntity(freecamBody);
 
                     freecamPlayerBody = new EntityOtherPlayerMP(mc.theWorld, mc.thePlayer.getGameProfile());
                     freecamPlayerBody.copyLocationAndAnglesFrom(mc.thePlayer);
@@ -1446,7 +1446,7 @@ public class ClickGui extends GuiScreen {
             } else if (freecamWasActive) {
                 freecamWasActive = false;
 
-                mc.renderViewEntity = mc.thePlayer;
+                mc.setRenderViewEntity(mc.thePlayer);
 
                 if (freecamBody != null) {
                     mc.theWorld.removeEntityFromWorld(freecamBody.getEntityId());
