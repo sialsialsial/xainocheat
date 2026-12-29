@@ -1411,11 +1411,16 @@ public class ClickGui extends GuiScreen {
 
                 if (freecamPlayerBody != null) {
                     for (int i = 0; i < 4; i++) {
-                        freecamPlayerBody.inventory.armorInventory[i] = mc.thePlayer.inventory.armorInventory[i].copy();
+                        ItemStack armor = mc.thePlayer.inventory.armorInventory[i];
+                        freecamPlayerBody.inventory.armorInventory[i] =
+                                armor == null ? null : armor.copy();
                     }
-                    freecamPlayerBody.inventory.currentItem = mc.thePlayer.inventory.currentItem;
-                    freecamPlayerBody.inventory.mainInventory[freecamPlayerBody.inventory.currentItem] =
-                            mc.thePlayer.inventory.getStackInSlot(mc.thePlayer.inventory.currentItem).copy();
+
+                    int slot = mc.thePlayer.inventory.currentItem;
+                    freecamPlayerBody.inventory.currentItem = slot;
+                    ItemStack held = mc.thePlayer.inventory.getStackInSlot(slot);
+                    freecamPlayerBody.inventory.mainInventory[slot] =
+                            held == null ? null : held.copy();
                 }
 
                 boolean noclip = true;
