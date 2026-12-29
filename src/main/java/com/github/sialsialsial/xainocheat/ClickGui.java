@@ -191,10 +191,6 @@ public class ClickGui extends GuiScreen {
             aimbow.settings.add(new BooleanSetting("ArmorStands", false));
             add(aimbow);
 
-            Module autototem = new Module("AutoTotem", Category.COMBAT);
-            autototem.settings.add(new SliderSetting("Delay", 150.0, 0.0, 500.0));
-            add(autototem);
-
             Module fly = new Module("Fly", Category.MOVEMENT);
             fly.settings.add(new SliderSetting("Speed", 0.8, 0.1, 3.0));
             fly.settings.add(new SliderSetting("Horizontal Speed", 0.8, 0.1, 3.0));
@@ -786,10 +782,6 @@ public class ClickGui extends GuiScreen {
         private EntityOtherPlayerMP blinkBody = null;
         private long blinkDisableTime = 0;
 
-        // Added for AutoTotem
-        private long totemReactionTime = 0;
-        private boolean hadTotem = false;
-
         public static void register() {
             MinecraftForge.EVENT_BUS.register(new TickHandler());
         }
@@ -989,7 +981,6 @@ public class ClickGui extends GuiScreen {
             Module autoeat = ModuleManager.getByName("AutoEat");
             Module freecam = ModuleManager.getByName("Freecam");
             Module blink = ModuleManager.getByName("Blink");
-            Module autototem = ModuleManager.getByName("AutoTotem");
 
             // Blink
             if (blink != null && blink.isEnabled()) {
@@ -1525,61 +1516,6 @@ public class ClickGui extends GuiScreen {
                     }
                 }
             }
-
-            // AutoTotem
-            if (autototem != null && autototem.isEnabled()) {
-                if (mc.thePlayer.openContainer == mc.thePlayer.inventoryContainer) {
-                    ItemStack offhand = mc.thePlayer.getHeldItemOffhand();
-                    boolean hasTotem = offhand != null && offhand.getItem() == net.minecraft.init.Items.totem_of_undying;
-
-                    double delay = 150.0;
-                    for (Setting s : autototem.settings)
-                        if (s instanceof SliderSetting && s.name.equals("Delay"))
-                            delay = ((SliderSetting) s).value;
-
-                    if (hadTotem && !hasTotem) {
-                        totemReactionTime = System.currentTimeMillis() + (long) delay;
-                    }
-                    hadTotem = hasTotem;
-
-                    if (System.currentTimeMillis() < totemReactionTime) return;
-
-                    ItemStack cursor = mc.thePlayer.inventory.getItemStack();
-                    if (cursor != null && cursor.getItem() == net.minecraft.init.Items.totem_of_undying) {
-                        mc.playerController.windowClick(0, 45, 0, 0, mc.thePlayer);
-                        mc.playerController.updateController();
-                        return;
-                    }
-
-                    if (!hasTotem && (cursor == null || cursor.stackSize == 0)) {
-                        int totemSlot = -1;
-                        for (int i = 9; i < 36; i++) {
-                            ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
-                            if (stack != null && stack.getItem() == net.minecraft.init.Items.totem_of_undying) {
-                                totemSlot = i;
-                                break;
-                            }
-                        }
-                        if (totemSlot == -1) {
-                            for (int i = 0; i < 9; i++) {
-                                ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
-                                if (stack != null && stack.getItem() == net.minecraft.init.Items.totem_of_undying) {
-                                    totemSlot = i + 36;
-                                    break;
-                                }
-                            }
-                        }
-                        if (totemSlot != -1) {
-                            mc.playerController.windowClick(0, totemSlot, 0, 0, mc.thePlayer);
-                            mc.playerController.windowClick(0, 45, 0, 0, mc.thePlayer);
-                            if (mc.thePlayer.inventory.getItemStack() != null && mc.thePlayer.inventory.getItemStack().stackSize > 0) {
-                                mc.playerController.windowClick(0, totemSlot, 0, 0, mc.thePlayer);
-                            }
-                            mc.playerController.updateController();
-                        }
-                    }
-                }
-            }
         }
 
         // ESP + Trajectory + Freecam body
@@ -1737,7 +1673,7 @@ public class ClickGui extends GuiScreen {
                     shouldShow = true;
                     initialVelocity = 1.5f;
                     gravity = 0.03f;
-                } else if (held != null && held.getItem() == net.minecraft.init.Items.potion
+                } else if (held != null && held.getItem() == net.minecraft.init.Items.potionitem
                         && (held.getMetadata() & 16384) != 0 && showPotion) {
                     shouldShow = true;
                     initialVelocity = 0.5f;
