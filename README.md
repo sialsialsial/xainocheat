@@ -1,5 +1,6 @@
 # XainoCheat
-<img width="240" height="134" alt="XainoCheat logo" src="https://github.com/user-attachments/assets/b30601e1-a79c-46e9-a92d-fb3011978efd" />
+<img width="180" height="134" alt="XainoCheat logo" src="https://github.com/user-attachments/assets/b30601e1-a79c-46e9-a92d-fb3011978efd" />
+
 ## Development
 
 ### Requirements
