@@ -1554,7 +1554,7 @@ public class ClickGui extends GuiScreen {
 
                     Block block = mc.theWorld.getBlockState(below).getBlock();
 
-                    if (block == Blocks.ice || block == Blocks.packed_ice || block == Blocks.frosted_ice) {
+                    if (block == Blocks.ice || block == Blocks.packed_ice) {
 
                         double speed = 1.0;
 
