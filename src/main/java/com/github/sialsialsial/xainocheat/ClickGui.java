@@ -997,7 +997,7 @@ public class ClickGui extends GuiScreen {
             Module autoeat = ModuleManager.getByName("AutoEat");
             Module freecam = ModuleManager.getByName("Freecam");
             Module blink = ModuleManager.getByName("Blink");
-            Module blink = ModuleManager.getByName("IceSpeed"); // Added for IceSpeed
+            Module icespeed = ModuleManager.getByName("IceSpeed"); // Added for IceSpeed
 
             // Blink
             if (blink != null && blink.isEnabled()) {
