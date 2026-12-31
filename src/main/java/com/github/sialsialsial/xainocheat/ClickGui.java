@@ -30,6 +30,7 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
+import net.minecraft.init.Blocks;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
@@ -202,6 +203,10 @@ public class ClickGui extends GuiScreen {
             jumphack.settings.add(new SliderSetting("Vertical Speed", 0.5, 0.1, 2.0));
             add(jumphack);
             add(new Module("NoFall", Category.MOVEMENT));
+
+            Module icespeed = new Module("IceSpeed", Category.MOVEMENT);
+            icespeed.settings.add(new SliderSetting("Speed", 0.98, 0.98, 1.5));
+            add(icespeed);
 
             Module esp = new Module("ESP", Category.RENDER);
             esp.settings.add(new BooleanSetting("Players", true));
@@ -992,6 +997,7 @@ public class ClickGui extends GuiScreen {
             Module autoeat = ModuleManager.getByName("AutoEat");
             Module freecam = ModuleManager.getByName("Freecam");
             Module blink = ModuleManager.getByName("Blink");
+            Module blink = ModuleManager.getByName("IceSpeed"); // Added for IceSpeed
 
             // Blink
             if (blink != null && blink.isEnabled()) {
@@ -1533,6 +1539,34 @@ public class ClickGui extends GuiScreen {
                             mc.playerController.windowClick(0, blockSlot, prevSlot, 2, mc.thePlayer);
                         }
                         mc.thePlayer.rotationPitch = prevPitch;
+                    }
+                }
+            }
+            // Added IceSpeed
+            if (icespeed != null && icespeed.isEnabled()) {
+                if (mc.thePlayer != null && mc.theWorld != null && mc.thePlayer.onGround) {
+
+                    BlockPos below = new BlockPos(
+                        mc.thePlayer.posX,
+                        mc.thePlayer.getEntityBoundingBox().minY - 0.01,
+                        mc.thePlayer.posZ
+                    );
+
+                    Block block = mc.theWorld.getBlockState(below).getBlock();
+
+                    if (block == Blocks.ice || block == Blocks.packed_ice || block == Blocks.frosted_ice) {
+
+                        double speed = 1.0;
+
+                        for (Setting setting : icespeed.settings) {
+                            if (setting instanceof SliderSetting && setting.name.equals("Speed")) {
+                                speed = ((SliderSetting) setting).value;
+                                break;
+                            }
+                        }
+
+                        mc.thePlayer.motionX *= speed;
+                        mc.thePlayer.motionZ *= speed;
                     }
                 }
             }
